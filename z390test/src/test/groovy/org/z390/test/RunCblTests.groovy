@@ -22,7 +22,7 @@ class RunCblTests extends z390Test{
                 'TESTCMP1', 'TESTCMP2', 'TESTCMP3', 'TESTCMP4', 'TESTCMP5', 'TESTCMP6', 'TESTCPY1', 'TESTCPY2', 'TESTDFP1', 'TESTDIV1', 'TESTDIV2', 'TESTDSP1',
                 'TESTGO1',  'TESTHFP1', 'TESTISP1', 'TESTPIC1', 'TESTPM1',  'TESTPM2',  'TESTSIX1', 'TESTSIX2', 'TESTSRCH', 'TESTSUB1', 'TESTSUB2', 'TESTTRC2',
                 'TESTWS1',  'TESTFUN1', 'TESTINT1', 'TESTMPY1', 'TESTMPY2', 'TESTRMD1', 'TESTSTR1', 'TESTSTR2', 'TESTSTR3', 'TSUNSTR',
-                'YOUZPI1',  'YOUZPI2'
+                'YOUZPI1',  'YOUZPI2',  'TSRCHEND', 'TSRCHOP'
         ]
         modules.each {
             module -> tests.add(
@@ -132,13 +132,13 @@ class RunCblTests extends z390Test{
 
     @Test
     void testSORTDEF() {
-        this.env.put('INFILE', basePath('zcobol', 'tests', 'SORTDEF.TF1'))
+        this.env.put('INFILE', basePath('zcobol', 'tests', 'SORTDEF.EBCDIC.TF1'))
         this.env.put('OUTFILE', basePath('zcobol', 'tests', 'SORTDEF.OUT'))
         int rc = this.cblclg(basePath("zcobol", "tests", "SORTDEF"), 'TIME(30)')
         this.printOutput()
         assert rc == 0
         var actual = new File(basePath('zcobol', 'tests', 'SORTDEF.OUT')).text
-        var expected = new File(basePath('zcobol', 'tests', 'SORTDEF.TF2')).text
+        var expected = new File(basePath('zcobol', 'tests', 'SORTDEF.EBCDIC.TF2')).text
         assert actual == expected, "SORTDEF output does not match reference"
     }
 
