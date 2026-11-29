@@ -899,7 +899,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_equ     = false; // RPI 749
     /** variable      */ boolean exp_lit_mod = false; // RPI 749
     /** variable      */ int exp_len = 1;
-    /** variable      */ int exp_equ_len = 1; // length attribute of leftmost term if it is a symbol
+    /** length attribute of the expression's leftmost term if it is a symbol, else 1; default length for EQU */ int exp_equ_len = 1;
     /** variable      */ int tot_exp_stk_sym = 0;
     /** variable      */ int tot_exp_stk_op  = 0;
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
