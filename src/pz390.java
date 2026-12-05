@@ -408,6 +408,7 @@ import java.util.Date;
  *                         number (eg, X'1234').
  * 2026-08-24 JG+AFK    Fix issues flagged by linter
  * 2026-08-27 AFK #916  Missing break statements in case construct
+ * 2026-12-05 PTL #977 Emulate CLT and CLGT
  ********************************************************/
 
 
@@ -10249,6 +10250,15 @@ public class pz390 {
             rv1 = reg.getInt(rf1 + 4);
             exec_clm();
             break;
+        case 0x23: // "EB23" "CLT" "RSYb" R1,M3,D2(B2) #977
+            psw_check = false;
+            ins_setup_rsy();
+            if ((mf3 & get_int_log_comp_cc(reg.getInt(rf1+4), mem.getInt(bd2_loc)))
+                    != 0) {
+                fp_dxc = fp_dxc_trap; // raise trap
+                set_psw_check(psw_pic_data);
+            }
+            break;
         case 0x24: // 6310 "EB24" "STMG" "RSY"
             psw_check = false;
             ins_setup_rsy();
@@ -10292,6 +10302,15 @@ public class pz390 {
                 mem.putInt(bd2_loc, reg.getInt(rf1));
                 bd2_loc = bd2_loc + 4;
                 rf1 = rf1 + 8;
+            }
+            break;
+        case 0x2B: // "EB2B" "CLGT" "RSYb" R1,M3,D2(B2) #977
+            psw_check = false;
+            ins_setup_rsy();
+            if ((mf3 & get_long_log_comp_cc(reg.getLong(rf1), mem.getLong(bd2_loc)))
+                    != 0) {
+                fp_dxc = fp_dxc_trap; // raise trap
+                set_psw_check(psw_pic_data);
             }
             break;
         case 0x2C: // 6340 "EB2C" "STCMH" "RSY"
