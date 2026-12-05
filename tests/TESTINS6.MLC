@@ -1,0 +1,182 @@
+**********************************************************************
+* z390 - Mainframe assembler emulator and run-time engine
+* Copyright (C) 2021 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License 
+* along with this program; if not, see https://www.gnu.org/licenses.
+**********************************************************************
+* Tests for the z17 64 bit bit instructions CLZG, CTZG, BEXTG, BDEPG
+*********************************************************************
+         PRINT DATACD
+         TITLE 'TESTINS6 - UNIT TEST EZ390 z17 BIT INSTR.'
+*
+* RT1 MACRO USED TO AUTOMATE CODE GENERATED FOR MAINLINE
+* AND TEST PSW CC ROUTINES. THE MACROS DEFINE NEW BASE REG
+* FOR EACH TEST SO THEY CAN EXTEND FOR ANY LENGTH.
+*
+* TESTINS1 FOR ASSEMBLY TEST OF ALL POP INSTRUCTIONS
+* TESTINS2 FOR UNIT TEST OF PROB. STATE INSTR. UP TO Z9
+* TESTINS3 FOR UNIT TEST OF PROB. STATE Z10 INSTR.
+* TESTINS4 FOR UNIT TEST OF PROB. STATE Z196 INSTR.
+* TESTINS5 FOR NEWER PROB. STATE AND Z15 INSTR.
+* TESTINS6 FOR UNIT TEST OF PROB. STATE Z17 BIT INSTR.
+* SEE TESTFP1  FOR HFP AND BFP FLOATING POINT INSTR TESTS
+* SEE TESTDFP1 FOR DFP FLOATING POINT INSTR TESTS
+*********************************************************************
+TESTINS6 RT1   MAIN
+         EQUREGS REGS=GPR
+*********************************************************************
+* START INSTRUCTION TESTS
+*********************************************************************
+         RT1   START
+* CLZG - COUNT LEADING ZEROS OF THE 64 BIT SECOND OPERAND
+         LG    R5,=X'8000000000000000'
+         CLZG  R3,R5                 HIGH ORDER BIT SET
+         CLG   R3,=FL8'0'
+         RT1   CC0
+         LG    R5,=X'FFFFFFFFFFFFFFFF'
+         CLZG  R3,R5                 ALL ONES
+         CLG   R3,=FL8'0'
+         RT1   CC0
+         LG    R5,=X'00000000FFFFFFFF'
+         CLZG  R3,R5                 HALF THE WORD ZERO
+         CLG   R3,=FL8'32'
+         RT1   CC0
+         LG    R5,=X'0000000000000001'
+         CLZG  R3,R5                 LOW ORDER BIT ONLY
+         CLG   R3,=FL8'63'
+         RT1   CC0
+         LG    R5,=X'0000000000000000'
+         CLZG  R3,R5                 ZERO OPERAND GIVES 64
+         CLG   R3,=FL8'64'
+         RT1   CC0
+* CTZG - COUNT TRAILING ZEROS OF THE 64 BIT SECOND OPERAND
+         LG    R5,=X'0000000000000001'
+         CTZG  R3,R5                 LOW ORDER BIT SET
+         CLG   R3,=FL8'0'
+         RT1   CC0
+         LG    R5,=X'FFFFFFFFFFFFFFFF'
+         CTZG  R3,R5                 ALL ONES
+         CLG   R3,=FL8'0'
+         RT1   CC0
+         LG    R5,=X'FFFFFFFF00000000'
+         CTZG  R3,R5                 HALF THE WORD ZERO
+         CLG   R3,=FL8'32'
+         RT1   CC0
+         LG    R5,=X'8000000000000000'
+         CTZG  R3,R5                 HIGH ORDER BIT ONLY
+         CLG   R3,=FL8'63'
+         RT1   CC0
+         LG    R5,=X'0000000000000000'
+         CTZG  R3,R5                 ZERO OPERAND GIVES 64
+         CLG   R3,=FL8'64'
+         RT1   CC0
+* BEXTG - EXTRACT THE BITS OF R2 SELECTED BY THE MASK IN R3,
+*         LEFT JUSTIFIED IN R1
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'FF00000000000000'
+         BEXTG R3,R4,R5              TOP BYTE SELECTED
+         CLG   R3,=X'FF00000000000000'
+         RT1   CC0
+         LG    R4,=X'AAAAAAAAAAAAAAAA'
+         LG    R5,=X'FF00000000000000'
+         BEXTG R3,R4,R5              ALTERNATE BITS SELECTED
+         CLG   R3,=X'AA00000000000000'
+         RT1   CC0
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'000000000000000F'
+         BEXTG R3,R4,R5              LOW NIBBLE SELECTED
+         CLG   R3,=X'F000000000000000'
+         RT1   CC0
+         LG    R4,=X'0000000000000001'
+         LG    R5,=X'0000000000000001'
+         BEXTG R3,R4,R5              SINGLE LOW ORDER BIT
+         CLG   R3,=X'8000000000000000'
+         RT1   CC0
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'0000000000000000'
+         BEXTG R3,R4,R5              ZERO MASK SELECTS NOTHING
+         CLG   R3,=FL8'0'
+         RT1   CC0
+* BDEPG - DEPOSIT THE LEFT MOST BITS OF R2 INTO THE POSITIONS
+*         SELECTED BY THE MASK IN R3
+         LG    R4,=X'FF00000000000000'
+         LG    R5,=X'FF00000000000000'
+         BDEPG R3,R4,R5              TOP BYTE INTO TOP BYTE
+         CLG   R3,=X'FF00000000000000'
+         RT1   CC0
+         LG    R4,=X'AA00000000000000'
+         LG    R5,=X'FF00000000000000'
+         BDEPG R3,R4,R5              ALTERNATE BITS
+         CLG   R3,=X'AA00000000000000'
+         RT1   CC0
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'000000000000000F'
+         BDEPG R3,R4,R5              LEFT MOST NIBBLE INTO LOW NIBBLE
+         CLG   R3,=X'000000000000000F'
+         RT1   CC0
+         LG    R4,=X'8000000000000000'
+         LG    R5,=X'0000000000000001'
+         BDEPG R3,R4,R5              SINGLE HIGH ORDER BIT
+         CLG   R3,=X'0000000000000001'
+         RT1   CC0
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'0000000000000000'
+         BDEPG R3,R4,R5              ZERO MASK DEPOSITS NOTHING
+         CLG   R3,=FL8'0'
+         RT1   CC0
+* BEXTG FOLLOWED BY BDEPG WITH THE SAME MASK MUST RESTORE R2 ANDED
+* WITH THAT MASK
+         LG    R4,=X'123456789ABCDEF0'
+         LG    R5,=X'F0F0F0F0F0F0F0F0'
+         BEXTG R3,R4,R5
+         BDEPG R3,R3,R5
+         CLG   R3,=X'1030507090B0D0F0'
+         RT1   CC0
+
+* NONE OF THE FOUR INSTRUCTIONS MAY CHANGE THE CONDITION CODE
+         SLGR  R4,R4
+         CLG   R4,=X'0000000000000001'  SET CC1
+         LG    R5,=X'0000000000000001'
+         CLZG  R3,R5
+         RT1   CC1                   CC STILL 1
+         CLG   R3,=FL8'63'
+         RT1   CC0
+         SLGR  R4,R4
+         CLG   R4,=X'0000000000000001'  SET CC1
+         LG    R5,=X'0000000000000001'
+         CTZG  R3,R5
+         RT1   CC1                   CC STILL 1
+         CLG   R3,=FL8'0'
+         RT1   CC0
+         SLGR  R4,R4
+         CLG   R4,=X'0000000000000001'  SET CC1
+         LG    R4,=X'FFFFFFFFFFFFFFFF'
+         LG    R5,=X'FF00000000000000'
+         BEXTG R3,R4,R5
+         RT1   CC1                   CC STILL 1
+         CLG   R3,=X'FF00000000000000'
+         RT1   CC0
+         SLGR  R4,R4
+         CLG   R4,=X'0000000000000001'  SET CC1
+         LG    R4,=X'FF00000000000000'
+         LG    R5,=X'FF00000000000000'
+         BDEPG R3,R4,R5
+         RT1   CC1                   CC STILL 1
+         CLG   R3,=X'FF00000000000000'
+         RT1   CC0
+*****************************************************************************
+* END
+         RT1   END
+         END

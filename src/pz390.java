@@ -408,6 +408,7 @@ import java.util.Date;
  *                         number (eg, X'1234').
  * 2026-08-24 JG+AFK    Fix issues flagged by linter
  * 2026-08-27 AFK #916  Missing break statements in case construct
+ * 2026-12-05 PTL #975  Add z17 CLZG, CTZG, BEXTG and BDEPG emulation
  ********************************************************/
 
 
@@ -7486,6 +7487,58 @@ public class pz390 {
             } else {
                 psw_cc = psw_cc1;
             }
+            break;
+        case 0x68: // "B968" "CLZG" R1,R2 RRE z17 #661
+            psw_check = false;
+            ins_setup_rre();
+            // count leading zero bits of the 64 bit second operand,
+            // 64 when that operand is zero
+            reg.putLong(rf1, Long.numberOfLeadingZeros(reg.getLong(rf2)));
+            break;
+        case 0x69: // "B969" "CTZG" R1,R2 RRE z17 #661
+            psw_check = false;
+            ins_setup_rre();
+            // count trailing zero bits of the 64 bit second operand,
+            // 64 when that operand is zero
+            reg.putLong(rf1, Long.numberOfTrailingZeros(reg.getLong(rf2)));
+            break;
+        case 0x6C: // "B96C" "BEXTG" R1,R2,R3 RRF-a z17 #661
+            psw_check = false;
+            ins_setup_rrr();
+            rlv1 = reg.getLong(rf2);        // bits to select from
+            rlv2 = reg.getLong(rf3);        // selection mask
+            rlv3 = 0;                       // selected bits, left justified
+            rlvw = 0x8000000000000000L;     // next result bit to fill
+            while (rlv2 != 0) {
+                if ((rlv2 & 0x8000000000000000L) != 0) {
+                    if ((rlv1 & 0x8000000000000000L) != 0) {
+                        rlv3 |= rlvw;
+                    }
+                    rlvw >>>= 1;
+                }
+                rlv1 <<= 1;
+                rlv2 <<= 1;
+            }
+            reg.putLong(rf1, rlv3);
+            break;
+        case 0x6D: // "B96D" "BDEPG" R1,R2,R3 RRF-a z17 #661
+            psw_check = false;
+            ins_setup_rrr();
+            rlv1 = reg.getLong(rf2);        // bits to deposit, taken from the left
+            rlv2 = reg.getLong(rf3);        // selection mask
+            rlv3 = 0;                       // deposited bits
+            rlvw = 0x8000000000000000L;     // mask bit being tested
+            while (rlv2 != 0) {
+                if ((rlv2 & 0x8000000000000000L) != 0) {
+                    if ((rlv1 & 0x8000000000000000L) != 0) {
+                        rlv3 |= rlvw;
+                    }
+                    rlv1 <<= 1;
+                }
+                rlv2 <<= 1;
+                rlvw >>>= 1;
+            }
+            reg.putLong(rf1, rlv3);
             break;
         case 0x72:  // 80 "B972" "CRT" "RRFc" RPI 817
             psw_check = false;
