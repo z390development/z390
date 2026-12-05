@@ -408,7 +408,7 @@ import java.util.Date;
  *                         number (eg, X'1234').
  * 2026-08-24 JG+AFK    Fix issues flagged by linter
  * 2026-08-27 AFK #916  Missing break statements in case construct
- * 2026-12-05 AFK #975  Add z17 CLZG, CTZG, BEXTG and BDEPG emulation
+ * 2026-12-05 PTL #975  Add z17 CLZG, CTZG, BEXTG and BDEPG emulation
  ********************************************************/
 
 
