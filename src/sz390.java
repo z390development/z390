@@ -236,6 +236,7 @@ import javax.swing.Timer;
  * 2026-06-27 Issue #853 Test script lines with leading * sometimes marked as invalid command
  * 2026-07-11 Issue #865 Test run ends RC=0 even when test script does not run to completion
  * 2026-08-27 AFK   #916 Missing break statements in case construct
+ * 2026-12-05 PTL   #32 Build ASCII record strings with a StringBuilder
  *****************************************************/
 
 
@@ -4716,20 +4717,20 @@ public class sz390 implements Runnable {
      * @return ascii string value
      */
     public String get_ascii_string(int mem_addr,int mem_len,boolean null_term) {
-        String text = "";
+        StringBuilder text = new StringBuilder(mem_len + 1).append('x'); // #32 leading x keeps trim from removing leading blanks
         int index = 0;
         while (index < mem_len
                 && (!null_term  // RPI 685 allow nulls in ASCII text records
                         || pz390.mem_byte[mem_addr + index] != 0
                         )) {  // RPI 642
             if (tz390.opt_ascii) {
-                text = text + tz390.ascii_table.charAt( pz390.mem_byte[mem_addr + index] & 0xff); // RPI 1069
+                text.append(tz390.ascii_table.charAt( pz390.mem_byte[mem_addr + index] & 0xff)); // RPI 1069 #32
             } else {
-                text = text + tz390.ascii_table.charAt( tz390.ebcdic_to_ascii[pz390.mem_byte[mem_addr + index] & 0xff] & 0xff); //RPI42 RPI 1069
+                text.append(tz390.ascii_table.charAt( tz390.ebcdic_to_ascii[pz390.mem_byte[mem_addr + index] & 0xff] & 0xff)); //RPI42 RPI 1069 #32
             }
             index++;
         }
-        return ("x"+text).trim().substring(1);
+        return text.toString().trim().substring(1); // #32
     }
 
 
