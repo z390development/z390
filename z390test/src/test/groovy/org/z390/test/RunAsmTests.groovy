@@ -232,6 +232,24 @@ class RunAsmTests extends z390Test {
         assert rc == 0
     }
     @Test
+    void test_IS973() { // just assemble - must finish well inside the harness time limit
+        int rc = this.asm(basePath("rt", "mlc", "IS973"), *options)
+        this.printOutput()
+        assert rc == 0
+    }
+    @Test
+    void test_IS973P() {
+        int rc = this.asm(basePath("rt", "mlc", "IS973P"), *options)
+        this.printOutput()
+        assert rc == 0
+        // Compare listing lines only (filter out MZ390 framing and the program and options paths)
+        loadFile(basePath("rt", "mlc", "IS973P.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def prnLines = fileData.get('PRN').readLines()
+                .findAll { !it.contains('MZ390') && !it.contains('AZ390I program =') && !it.contains('AZ390I options =') }
+        assert expected == prnLines, "IS973P.PRN listing differs from IS973P.TF1"
+    }
+    @Test
     void test_GETMINI() {
         int rc = this.asmlg(basePath("rt", "mlc", "GETMINI"), *options, 'optable(z390)', "SYSOBJ(${basePath("linklib")})")
         this.printOutput()

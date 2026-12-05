@@ -31,6 +31,16 @@ bash/asm   rt/mlc/IS704 trace noloadhigh notiming $sysmac $optable || test $? -e
 # Compare AZ390 diagnostic lines only (filter out MZ390 framing + FID= path)
 grep -v 'MZ390\|FID=' rt/mlc/IS704.ERR | diff - rt/mlc/IS704.TF1 || exit 1
 bash/asm   rt/mlc/IS943 trace noloadhigh $sysmac
+# IS973 took many minutes before the fix; fail it after 120 seconds rather than hang
+is973_limit=''
+for t in timeout gtimeout; do
+    if command -v $t > /dev/null; then is973_limit="$t 120"; break; fi
+done
+if [ -z "$is973_limit" ]; then echo "runasmtests: no timeout command; IS973 runs without a time limit"; fi
+$is973_limit bash/asm rt/mlc/IS973 trace noloadhigh $sysmac
+bash/asm   rt/mlc/IS973P trace noloadhigh $sysmac
+# Compare listing lines only (filter out MZ390 framing and the program and options paths)
+grep -v 'MZ390\|AZ390I program =\|AZ390I options =' rt/mlc/IS973P.PRN | diff - rt/mlc/IS973P.TF1 || exit 1
 
 bash/asml  rt/mlc/T714M1                 $sysmac
 bash/asml  rt/mlc/T714M2 rmode31         $sysmac

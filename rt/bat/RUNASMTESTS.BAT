@@ -39,6 +39,13 @@ findstr /v /c:"MZ390" /c:"FID=" rt\mlc\IS704.ERR > rt\mlc\IS704.ERR.flt
 fc rt\mlc\IS704.ERR.flt rt\mlc\IS704.TF1 > nul || goto error
 del rt\mlc\IS704.ERR.flt
 call bat\asm   %z_TraceMode% rt\mlc\IS943    trace sysmac(mac)                                || goto error
+rem IS973 took many minutes before the fix; fail it after 120 seconds rather than hang
+powershell -NoProfile -Command "$p = Start-Process -FilePath cmd.exe -ArgumentList '/c bat\asm %z_TraceMode% rt\mlc\IS973 trace sysmac(mac)' -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(120000)) { taskkill /T /F /PID $p.Id; exit 1 }; exit $p.ExitCode" || goto error
+call bat\asm   %z_TraceMode% rt\mlc\IS973P   trace sysmac(mac)                                || goto error
+rem Compare listing lines only (filter out MZ390 framing and the program and options paths)
+findstr /v /c:"MZ390" /c:"AZ390I program =" /c:"AZ390I options =" rt\mlc\IS973P.PRN > rt\mlc\IS973P.PRN.flt
+fc rt\mlc\IS973P.PRN.flt rt\mlc\IS973P.TF1 > nul || goto error
+del rt\mlc\IS973P.PRN.flt
 
 call bat\asml  %z_TraceMode% rt\mlc\T714M1   trace sysmac(mac)                                || goto error
 call bat\asml  %z_TraceMode% rt\mlc\T714M2   trace sysmac(mac) rmode31                        || goto error

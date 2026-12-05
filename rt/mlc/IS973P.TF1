@@ -1,0 +1,52 @@
+AZ390I Copyright (c) 2021 z390 Assembler LLC
+AZ390I z390 comes with ABSOLUTELY NO WARRANTY;
+AZ390I This is free software, and you are welcome to redistribute it
+AZ390I under certain conditions; see included LICENSE file for details.
+External Symbol Definitions
+ ESD=0001 LOC=00000000 LEN=00001458 TYPE=CST NAME=IS973P
+Assembler Listing
+000000                                        (1/1)1 *
+000000                                        (1/2)2 * Regression test for #973: buffering the listing object code and
+000000                                        (1/3)3 * the object text must not change the listing. IS973P.TF1 holds the
+000000                                        (1/4)4 * expected listing lines. This covers object code padded to 16
+000000                                        (1/5)5 * characters, PRINT DATA continuation lines, a duplicated DC, a
+000000                                        (1/6)6 * literal pool entry, the CCW1 byte swap and the statement after
+000000                                        (1/7)7 * a DC large enough to replace the listing buffer.
+000000                                        (1/8)8 *
+000000                                        (1/9)9 IS973P   CSECT 
+000000                                      (1/10)10          USING *,15
+LISTUSE IS973P   ESD=0001 LOC=00000000 LEN=01000 REG=F OFF=00000 LAB=
+000000 4110F0C0                0000C0       (1/11)11          LA    1,=F'1'
+000004 4120F0C4                0000C4       (1/12)12          LA    2,=CL3'ABC'
+000008 01                                   (1/13)13          DC    X'01'
+000009                                      (1/14)14          PRINT DATA
+000009 0102030405060708                     (1/15)15          DC    XL20'0102030405060708090A0B0C0D0E0F1011121314'
+000011 090A0B0C0D0E0F10
+000019 11121314
+00001D AABBCCDDEEAABBCC                     (1/16)16          DC    3XL5'AABBCCDDEE'
+000025 DDEEAABBCCDDEE
+00002C                                      (1/17)17          PRINT NODATA
+00002C 0102030405060708                     (1/18)18          DC    XL20'0102030405060708090A0B0C0D0E0F1011121314'
+000040 FFFFFFFFFFFFFFFF                     (1/19)19          DC    40XL1'FF'
+000068 0220005000000070                     (1/20)20          CCW1  X'02',BUFFER,X'20',L'BUFFER
+000070                                      (1/21)21 BUFFER   DS    CL80
+0000C0                                      (1/22)22          LTORG 
+0000C0 00000001         =F'1'
+0000C4 C1C2C3           =CL3'ABC'
+0000C7 0000000000000000                     (1/23)23          DC    XL5000'00'
+00144F ABCDEF                               (1/24)24          DC    XL3'ABCDEF'
+001452                                      (1/25)25          END 
+Relocation Definitions
+ ESD=0001 LOC=0000006C LEN=4 SIGN=+ XESD=0001
+.Symbol Table Listing.
+ SYM=BUFFER   LOC=00000070 LEN=00000050 ESD=0001 TYPE=REL  XREF=21 20 
+ SYM=IS973P   LOC=00000000 LEN=00001458 ESD=0001 TYPE=CST  XREF=9 
+.Literal Table Listing.
+ LIT=CL3'ABC' LOC=000000C4 LEN=00000003 ESD=0001 POOL=0001 XREF=12 
+ LIT=F'1'     LOC=000000C0 LEN=00000004 ESD=0001 POOL=0001 XREF=11 
+ 
+AZ390I total mnote warnings = 0
+AZ390I total mnote errors   = 0
+AZ390I max   mnote level    = 0
+AZ390I total mz390 errors   = 0
+AZ390I total az390 errors   = 0
