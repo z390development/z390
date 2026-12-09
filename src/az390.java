@@ -452,6 +452,7 @@ import javax.swing.JTextArea;
  * 2026-12-10 PTL #984 Report an EQU length attribute that still changes in the last pass
  * 2026-12-10 PTL #984 Take the EQU length attribute from a term in parentheses
  * 2026-12-10 PTL #985 Set the length attribute of a label by statement type
+ * 2026-12-10 PTL #984 Resolve forward EQU length chains after each pass
  *****************************************************/
 
 
@@ -708,7 +709,7 @@ public  class  az390 implements Runnable {
     /** variable      */ byte sym_lct = 7; // loctr (changed to cst/dst).
     /** variable      */ byte sym_wxt = 8; // WXTRN weak external link RPI182
     /** variable      */ byte sym_und = 9; // undefined symbol RPI 694
-    /** variable      */ int tot_sym = 0;
+    /** number of symbols in the symbol table; add_sym gives them symbol ids 1 to tot_sym */ int tot_sym = 0; // #984
     /** variable      */ int tot_sym_find = 0;
     /** variable      */ int tot_sym_comp = 0;
     /** symbol id (index into the sym_ tables) of the symbol in work, such as the label being defined or the symbol pushed last in an expression; less than 1 if there is none, as after a literal */ int cur_sid = 0; // #984
@@ -733,6 +734,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int[]    sym_loc         = null;
     /** variable      */ int[]    sym_max_loc     = null;
     /** length attribute of each symbol, indexed by symbol id; for a section name, the length generated so far in the section, set by update_sect and cleared by update_sects */ int[]    sym_len         = null; // #984
+    /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid; else 0; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
     /** variable      */ int[]    sym_sect_type   = null;
     /** variable      */ int[]    sym_sect_prev   = null;
     /** variable      */ int[]    sym_sect_next   = null;
@@ -904,7 +906,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_equ     = false; // RPI 749
     /** variable      */ boolean exp_lit_mod = false; // RPI 749
     /** variable      */ int exp_len = 1;
-    /** default length attribute for an EQU symbol, set to 1 by calc_exp and set by push_exp_sym to sym_len of the expression's leftmost term, after any unary operators and left parentheses, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
+    /** symbol id of the expression's leftmost term, after any unary operators and left parentheses, if that term is a defined symbol of type sym_rel, sym_sdt or sym_rld, else 0; set to 0 by calc_exp and set by push_exp_sym */ int exp_equ_len_sid = 0; // #984
     /** number of values on the expression value stack (exp_stk_sym_esd, exp_stk_sym_val) */ int tot_exp_stk_sym = 0; // #984
     /** number of operators on the expression operator stack (exp_stk_op) */ int tot_exp_stk_op  = 0; // #984
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
@@ -1492,6 +1494,7 @@ public  class  az390 implements Runnable {
         sym_loc         = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
         sym_max_loc     = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
         sym_len         = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
+        sym_equ_len_sid = (int[]) Array.newInstance(int.class, tz390.opt_maxsym); // #984
         sym_sect_type   = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
         sym_sect_prev   = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
         sym_sect_next   = (int[]) Array.newInstance(int.class, tz390.opt_maxsym);
@@ -1742,7 +1745,31 @@ public  class  az390 implements Runnable {
         if (!end_found) {
             process_end();
         }
+        resolve_equ_len_chains(); // #984
     }
+
+
+
+    /**                                                                     // #984
+     * set sym_len of each EQU symbol that takes its length attribute       // #984
+     * from a leftmost term (sym_equ_len_sid &gt; 0) to sym_len of the      // #984
+     * symbol that ends its chain of leftmost terms, and request another    // #984
+     * pass if any sym_len changes; a chain that loops is left unchanged    // #984
+     */                                                                     // #984
+    private void resolve_equ_len_chains() { // #984
+        for (int sid = 1; sid <= tot_sym; sid++) { // #984
+            int end_sid = sid; // #984
+            int links = 0; // #984
+            while (sym_equ_len_sid[end_sid] > 0 && links < tot_sym) { // #984
+                end_sid = sym_equ_len_sid[end_sid]; // #984
+                links++; // #984
+            } // #984
+            if (sym_equ_len_sid[end_sid] == 0 && sym_len[sid] != sym_len[end_sid]) { // #984
+                sym_len[sid] = sym_len[end_sid]; // #984
+                sect_change_error(); // request another pass #984
+            } // #984
+        } // #984
+    } // #984
 
 
 
@@ -6335,6 +6362,7 @@ public  class  az390 implements Runnable {
         if (!end_found) {
             process_end();
         }
+        resolve_equ_len_chains(); // #984
         if (tz390.opt_tracea) {
             tz390.put_trace("PASS " + cur_pass + " TOTAL ERRORS = " + az390_errors);
         }
@@ -7369,7 +7397,7 @@ public  class  az390 implements Runnable {
      *  <li>exp_val = abs or rel offset</li>
      *  <li>exp_esd = abs 0 or cst/dst esd</li>
      *  <li>exp_index = index to terminator which can be end of string, or ()</li>
-     *  <li>exp_equ_len = length attribute of the leftmost term, as described for exp_equ_len</li> // #984
+     *  <li>exp_equ_len_sid = symbol id of the leftmost term, as described for exp_equ_len_sid</li> // #984
      * </ol>
      *
      * @param loc_ctr_offset offset from location counter for (relocatable) expression position  // #659
@@ -7388,7 +7416,7 @@ public  class  az390 implements Runnable {
         exp_first_sym_len = true; // is this first exp symbol length
         exp_use_lab = null; // RPI 375
         exp_len = 1;
-        exp_equ_len = 1; // #984
+        exp_equ_len_sid = 0; // #984
         tot_exp_stk_sym = 0;
         tot_exp_stk_op  = 0;
         tot_exp_rld_add = 0;
@@ -8023,7 +8051,7 @@ public  class  az390 implements Runnable {
     /**
      * push symbol on stack else abort<br />
      * set cur_sid > 0 used by L'<br />                                  // #984
-     * set exp_equ_len to sym_len of the symbol if it is the leftmost term // #984
+     * set exp_equ_len_sid to the symbol id if it is the leftmost term     // #984
      * and of type sym_rel, sym_sdt or sym_rld                             // #984
      */
     private void push_exp_sym() {
@@ -8042,7 +8070,7 @@ public  class  az390 implements Runnable {
                         && (sym_type[cur_sid] == sym_rel             // #984
                             || sym_type[cur_sid] == sym_sdt          // #984
                             || sym_type[cur_sid] == sym_rld)) {      // #984
-                    exp_equ_len = sym_len[cur_sid]; // leftmost term has the type of a label or of an EQU symbol #984
+                    exp_equ_len_sid = cur_sid; // leftmost term has the type of a label or of an EQU symbol #984
                 } // #984
                 exp_stk_sym_esd[tot_exp_stk_sym-1]  = esd_base[sym_esd[cur_sid]]; // RPI 301
                 exp_stk_sym_val[tot_exp_stk_sym-1]  = sym_loc[cur_sid];
@@ -8094,15 +8122,15 @@ public  class  az390 implements Runnable {
      *     since it may use calc_exp during
      *     DC processing and then resets
      *     exp stack with lit address<br />                    // #984
-     * exp_equ_len keeps the value it had before the literal // #984
+     * exp_equ_len_sid keeps the value it had before the literal // #984
      */
     private void push_exp_lit() {  // RPI 365
         cur_sid = -1; // RPI 365
         if (inc_tot_exp_stk_sym()) {
             exp_index--;
-            int save_exp_equ_len = exp_equ_len; // exp_equ_len before the literal is evaluated #984
+            int save_exp_equ_len_sid = exp_equ_len_sid; // exp_equ_len_sid before the literal is evaluated #984
             get_lit_addr();
-            exp_equ_len = save_exp_equ_len; // #984
+            exp_equ_len_sid = save_exp_equ_len_sid; // #984
             if (!exp_match.find()) {  // skip lit exp term
                 log_error(111,"invalid literal token");
             }
@@ -11779,6 +11807,8 @@ public  class  az390 implements Runnable {
      *  <li>Set sym_attr to optional 3rd pos value.</li>
      *  <li>Set sym_attrp 4th program type</li>
      *  <li>Set sym_attra 5th assembler type</li>
+     *  <li>Set sym_equ_len_sid to the symbol id of that leftmost term,  // #984
+     *      or 0 for a 2nd pos value or another leftmost term.</li>      // #984
      *  <li>Request another pass if sym_len changed; in the last pass,   // #984
      *      report error 212 once per pass for a changed sym_len.</li>     // #984
      * </ol>
@@ -11816,7 +11846,12 @@ public  class  az390 implements Runnable {
                     }
                 }
                 sym_loc[store_sid] = exp_val;
-                sym_len[store_sid] = exp_equ_len; // #984
+                sym_equ_len_sid[store_sid] = exp_equ_len_sid; // #984
+                if (exp_equ_len_sid > 0) { // #984
+                    sym_len[store_sid] = sym_len[exp_equ_len_sid]; // #984
+                } else { // #984
+                    sym_len[store_sid] = 1; // #984
+                } // #984
                 hex_bddd1_loc = tz390.get_hex(exp_val,8); // RPI 1099 was 6 vs 8
                 hex_bddd2_loc = "    ";                   // RPI 1099
                 if (exp_next_char(',')) {
@@ -11827,6 +11862,7 @@ public  class  az390 implements Runnable {
                         if (exp_text.charAt(exp_index) != ',') {
                             if (calc_abs_exp()) { // RPI 340
                                 sym_len[store_sid] = exp_val;
+                                sym_equ_len_sid[store_sid] = 0; // #984
                             }
                         }
                     }

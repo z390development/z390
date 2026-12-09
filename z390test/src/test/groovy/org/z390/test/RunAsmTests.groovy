@@ -282,10 +282,17 @@ class RunAsmTests extends z390Test {
     }
     @Test
     void test_TESTEQUL() {
-        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUL"), *options, 'maxpass(3)')
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUL"), *options)
         this.printOutput()
         String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUL FAIL AT') }.join('; ')
         assert rc == 0, "EQU length attribute wrong: ${failed}"
+    }
+    @Test
+    void test_TESTEQUC() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUC"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUC FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain wrong: ${failed}"
     }
     @Test
     void test_TESTEQUE() { // expect error 212

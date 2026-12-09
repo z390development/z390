@@ -20,6 +20,7 @@
 * 2026-12-10 PTL #984 Add cases for a leftmost term in parentheses
 * 2026-12-10 PTL #984 #985 Add cases for symbols equated to labels on
 *                     LTORG, CNOP, CCW and ORG
+* 2026-12-10 PTL #984 Run with the default MAXPASS
 * Test the length attribute of EQU symbols without a length operand.
 * HLASM Language Reference, EQU instruction: the length attribute is
 * that of the leftmost (or only) term of the first operand; 1 if that
@@ -29,7 +30,6 @@
 * not change which term is the leftmost one. A symbol inside a
 * literal is not the leftmost term of the expression that contains
 * the literal.
-* P1 needs option MAXPASS(3).
 *********************************************************************
          MACRO
          TEST  &SYM,&LEN

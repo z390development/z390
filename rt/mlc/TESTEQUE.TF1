@@ -1,2 +1,2 @@
-TESTEQUE  AZ390 AZ390E error 212       (1/27)27   E3       EQU   E4
-TESTEQUE  AZ390 AZ390I first equ length change for E3 from 0 to 8
+TESTEQUE  AZ390 AZ390E error 212       (1/32)32   Q2       EQU   5,Q3
+TESTEQUE  AZ390 AZ390I first equ length change for Q2 from 0 to 7

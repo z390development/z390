@@ -58,7 +58,8 @@ call bat\asmlg %z_TraceMode% rt\mlc\TESTDC3  trace sysmac(mac) noloadhigh optabl
 call bat\asml  %z_TraceMode% rt\mlc\TESTX2C  trace sysmac(mac) noloadhigh optable(z390)       || goto error
 call bat\asmlg %z_TraceMode% rt\mlc\TB2CX2C  trace sysmac(mac) noloadhigh                     || goto error
 call bat\asmlg %z_TraceMode% rt\mlc\TLPSW    trace sysmac(mac) noloadhigh                     || goto error
-call bat\asmlg %z_TraceMode% rt\mlc\TESTEQUL trace sysmac(mac) noloadhigh maxpass(3)          || goto error
+call bat\asmlg %z_TraceMode% rt\mlc\TESTEQUL trace sysmac(mac) noloadhigh                     || goto error
+call bat\asmlg %z_TraceMode% rt\mlc\TESTEQUC trace sysmac(mac) noloadhigh                     || goto error
 call bat\asm   %z_TraceMode% rt\mlc\TESTEQUE trace sysmac(mac) noloadhigh notiming
      if %ERRORLEVEL% NEQ 12 goto error
 findstr /v /c:"MZ390" /c:"FID=" rt\mlc\TESTEQUE.ERR > rt\mlc\TESTEQUE.ERR.flt

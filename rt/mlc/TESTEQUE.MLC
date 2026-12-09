@@ -17,15 +17,20 @@
 * along with this program; if not, see https://www.gnu.org/licenses.
 *********************************************************************
 * 2026-12-09 PTL #984 Report an unresolved EQU length attribute
-* E1 takes its length attribute from FLD through a chain of five
-* forward references. With the default MAXPASS az390 ends with
-* error 212. All the symbols have value 0.
+* 2026-12-10 PTL #984 Test a length operand that is still unresolved
+*                     in the last pass
+* The length operand of Q2 is the value of Q3, which Q3, Q4 and Q5
+* resolve as forward references, one in each pass. With the default
+* MAXPASS that value first reaches Q2 in the last pass, after Q1 was
+* assembled with the old length. az390 must end with error 212, as
+* it ends with error 188 for an EQU value that changes in the last
+* pass. Q2 has the constant value 5, so error 188 does not report
+* this.
 *********************************************************************
 TESTEQUE CSECT
-E1       EQU   E2
-E2       EQU   E3
-E3       EQU   E4
-E4       EQU   E5
-E5       EQU   FLD
-FLD      DS    CL8
+Q1       EQU   Q2
+Q2       EQU   5,Q3
+Q3       EQU   Q4
+Q4       EQU   Q5
+Q5       EQU   7
          END
