@@ -281,6 +281,13 @@ class RunAsmTests extends z390Test {
         assert this.fileData['LOG'].contains("LPSW S0C2 trapped"), "S0C2 Abend was not trapped"
     }
     @Test
+    void test_TESTEQUL() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUL"), *options, 'maxpass(3)')
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUL FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length attribute wrong: ${failed}"
+    }
+    @Test
     void test_ZOPCHECK() {
         var syscpyOption = "SYSCPY(${basePath('zopcheck')}+${basePath('mac')})"
         this.env = ['SNAPOUT': basePath('zopcheck', 'SNAPOUT.TXT')]

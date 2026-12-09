@@ -448,6 +448,7 @@ import javax.swing.JTextArea;
  * 2026-08-27 AFK #916 Missing break statements in case construct
  * 2026-09-12 RJS #877 Do not display stale object code on error lines
  * 2026-10-04 AFK #943 Error 188 First EQU change
+ * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
  *****************************************************/
 
 
@@ -693,20 +694,20 @@ public  class  az390 implements Runnable {
      * symbol table global variables
      ********************************************************
      */
-    /** variable      */ byte sym_sdt = 0; // dec, b'', c'', h''
+    /** symbol type code in sym_type: absolute value, such as a symbol equated to a self-defining term or to an absolute expression; also the ESD id of an absolute value on the expression stack */ byte sym_sdt = 0; // dec, b'', c'', h'' #984
     /** variable      */ byte sym_cst = 1; // CSECT )alias REL)
     /** variable      */ byte sym_dst = 2; // DSECT (alias REL)
     /** variable      */ byte sym_ent = 3; // ENTRY (alias REL)
     /** variable      */ byte sym_ext = 4; // EXTRN external link
-    /** variable      */ byte sym_rel = 5; // RX (CST.DST,ENT)_
-    /** variable      */ byte sym_rld = 6; // complex rld exp
+    /** symbol type code in sym_type: relocatable value, such as a label or a symbol equated to an expression that is relocatable but not complex relocatable */ byte sym_rel = 5; // RX (CST.DST,ENT)_ #984
+    /** symbol type code in sym_type: symbol equated to a complex relocatable expression */ byte sym_rld = 6; // complex rld exp #984
     /** variable      */ byte sym_lct = 7; // loctr (changed to cst/dst).
     /** variable      */ byte sym_wxt = 8; // WXTRN weak external link RPI182
     /** variable      */ byte sym_und = 9; // undefined symbol RPI 694
     /** variable      */ int tot_sym = 0;
     /** variable      */ int tot_sym_find = 0;
     /** variable      */ int tot_sym_comp = 0;
-    /** variable      */ int cur_sid = 0;
+    /** symbol id (index into the sym_ tables) of the symbol in work, such as the label being defined or the symbol pushed last in an expression; less than 1 if there is none, as after a literal */ int cur_sid = 0; // #984
     /** variable      */ int prev_sect_sid = 0;
     /** variable      */ int prev_sect_esd = 0;
     /** variable      */ boolean cur_sym_sect = false; // RPI 553 indicate if sym is sect or not
@@ -716,7 +717,7 @@ public  class  az390 implements Runnable {
     /** variable      */ String[] sym_type_desc = { "ABS", "CST", "DST", "ENT", "EXT", "REL", "RLD", "LCT", "WXT", "UND" }; // RPI182 RPI 694
     /** variable      */ String[] sym_name        = null;
     /** variable      */ int[]    sym_def         = null;
-    /** variable      */ byte[]   sym_type        = null;
+    /** type code of each symbol (sym_sdt to sym_und), indexed by symbol id */ byte[]   sym_type        = null; // #984
     /** variable      */ byte[]   sym_dc_type     = null; // RPI 790
     /** variable      */ byte[]   sym_dc_type_sfx = null; // RPI 790
     /** variable      */ byte[]   sym_attr        = null; // RPI 340
@@ -727,7 +728,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int[]    sym_esd         = null;
     /** variable      */ int[]    sym_loc         = null;
     /** variable      */ int[]    sym_max_loc     = null;
-    /** variable      */ int[]    sym_len         = null;
+    /** length attribute of each symbol, indexed by symbol id; for a section name, the length generated so far in the section, set by update_sect and cleared by update_sects */ int[]    sym_len         = null; // #984
     /** variable      */ int[]    sym_sect_type   = null;
     /** variable      */ int[]    sym_sect_prev   = null;
     /** variable      */ int[]    sym_sect_next   = null;
@@ -899,11 +900,12 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_equ     = false; // RPI 749
     /** variable      */ boolean exp_lit_mod = false; // RPI 749
     /** variable      */ int exp_len = 1;
-    /** variable      */ int tot_exp_stk_sym = 0;
-    /** variable      */ int tot_exp_stk_op  = 0;
+    /** default length attribute for an EQU symbol, set by calc_exp: sym_len of the expression's leftmost term, after any unary operators, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
+    /** number of values on the expression value stack (exp_stk_sym_esd, exp_stk_sym_val) */ int tot_exp_stk_sym = 0; // #984
+    /** number of operators on the expression operator stack (exp_stk_op) */ int tot_exp_stk_op  = 0; // #984
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
     /** variable      */ int[]    exp_stk_sym_val = (int[]) Array.newInstance(int.class, max_exp_stk);
-    /** variable      */ String[] exp_stk_op   = new String[max_exp_stk];
+    /** expression operator stack: the pending operators, with a unary plus and minus held as U+ and U- */ String[] exp_stk_op   = new String[max_exp_stk]; // #984
     /** variable      */ int[]    exp_op_class = (int[]) Array.newInstance(int.class, 256);
     /*
      ********************************************************
@@ -7346,6 +7348,7 @@ public  class  az390 implements Runnable {
         exp_first_sym_len = true; // is this first exp symbol length
         exp_use_lab = null; // RPI 375
         exp_len = 1;
+        exp_equ_len = 1; // #984
         tot_exp_stk_sym = 0;
         tot_exp_stk_op  = 0;
         tot_exp_rld_add = 0;
@@ -7993,6 +7996,12 @@ public  class  az390 implements Runnable {
                     exp_first_sym_len = false;
                     exp_len = sym_len[cur_sid];
                 }
+                if (tot_exp_stk_sym == 1 && only_unary_ops_pending() // #984
+                        && (sym_type[cur_sid] == sym_rel             // #984
+                            || sym_type[cur_sid] == sym_sdt          // #984
+                            || sym_type[cur_sid] == sym_rld)) {      // #984
+                    exp_equ_len = sym_len[cur_sid]; // leftmost term has the type of a label or of an EQU symbol #984
+                } // #984
                 exp_stk_sym_esd[tot_exp_stk_sym-1]  = esd_base[sym_esd[cur_sid]]; // RPI 301
                 exp_stk_sym_val[tot_exp_stk_sym-1]  = sym_loc[cur_sid];
             } else {
@@ -8015,6 +8024,23 @@ public  class  az390 implements Runnable {
 
 
 
+    /**                                                                    // #984
+     * check the operators that precede the term being pushed.             // #984
+     * Unary operators may precede the leftmost term, as in +FLD or ++FLD. // #984
+     *                                                                     // #984
+     * @return true if the operator stack is empty or holds only U+ and U- // #984
+     */                                                                    // #984
+    private boolean only_unary_ops_pending() {                             // #984
+        for (int index = 0; index < tot_exp_stk_op; index++) { // index into exp_stk_op #984
+            if (exp_stk_op[index].charAt(0) != 'U') {                      // #984
+                return false;                                              // #984
+            }                                                              // #984
+        }                                                                  // #984
+        return true;                                                       // #984
+    }                                                                      // #984
+
+
+
     /**
      * push literal on stack else abort
      * and set cur_lit >= 0 and cur_sit = -1
@@ -8029,7 +8055,9 @@ public  class  az390 implements Runnable {
         cur_sid = -1; // RPI 365
         if (inc_tot_exp_stk_sym()) {
             exp_index--;
+            int save_exp_equ_len = exp_equ_len; // exp_equ_len before the literal is evaluated #984
             get_lit_addr();
+            exp_equ_len = save_exp_equ_len; // #984
             if (!exp_match.find()) {  // skip lit exp term
                 log_error(111,"invalid literal token");
             }
@@ -11698,7 +11726,10 @@ public  class  az390 implements Runnable {
      * define or update symbol definition:
      * <ol>
      *  <li>Set sym_loc to first pos value</li>
-     *  <li>Set sym_len to optional 2nd pos value else set sym_len to 1.</li>
+     *  <li>Set sym_len to optional 2nd pos value else set sym_len to       // #984
+     *      the length attribute of the leftmost term of the 1st pos value, // #984
+     *      after any unary operators,                                      // #984
+     *      or 1 if that term is not a label or an EQU symbol.</li>         // #984
      *  <li>Set sym_attr to optional 3rd pos value.</li>
      *  <li>Set sym_attrp 4th program type</li>
      *  <li>Set sym_attra 5th assembler type</li>
@@ -11713,7 +11744,7 @@ public  class  az390 implements Runnable {
             if (cur_sid < 1) {
                 cur_sid = add_sym(bal_label);
             }
-            int store_sid = cur_sid;
+            int store_sid = cur_sid; // symbol id of the EQU name #984
             sym_name[store_sid] = bal_label;
             if (!lookahead_mode && sym_def[store_sid] <= sym_def_ref) {
                 sym_def[store_sid] = bal_line_index;
@@ -11723,6 +11754,7 @@ public  class  az390 implements Runnable {
             exp_text = bal_parms;
             exp_index = 0;
             exp_equ = true; // rpi 749
+            int prev_sym_len = sym_len[store_sid]; // length attribute the EQU name had before this statement sets it in this pass #984
             if (calc_exp()) {
                 // equ value and defaults
                 sym_type[store_sid] = exp_type;
@@ -11736,7 +11768,7 @@ public  class  az390 implements Runnable {
                     }
                 }
                 sym_loc[store_sid] = exp_val;
-                sym_len[store_sid] = 1;
+                sym_len[store_sid] = exp_equ_len; // #984
                 hex_bddd1_loc = tz390.get_hex(exp_val,8); // RPI 1099 was 6 vs 8
                 hex_bddd2_loc = "    ";                   // RPI 1099
                 if (exp_next_char(',')) {
@@ -11803,6 +11835,9 @@ public  class  az390 implements Runnable {
                         }
                     }
                 }
+                if (sym_len[store_sid] != prev_sym_len) { // #984
+                    sect_change_error(); // request another pass #984
+                } // #984
             } else {
                 log_error(53,"invalid equ expression");
             }
