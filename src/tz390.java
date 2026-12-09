@@ -345,7 +345,7 @@ import javax.swing.JTextArea;
  * 2025-10-11 AFK #656 Change architecture level constants to an enum
  * 2025-02-15 AFK      Fix/Add javadoc comments
  * 2026-08-08 #807 Fix issues flagged by linter
- * 2026-12-09 PTL #984 Describe op_type and max_ins_type
+ * 2026-12-09 PTL #985 Describe op_type and max_ins_type
  *****************************************************/
 
 
@@ -1326,7 +1326,7 @@ public  class  tz390 {
     /** variable      */ String[] op_type_oattribute = null; // See process_opcodes() (#485)
 
     /** variable      */ int    max_op_type_offset = 0; // Content inserted dynamically. See process_opcodes() RPI 1209G
-    /** operation types 1 to max_ins_type - 1 are machine instruction formats; type 0 is a comment line; types above max_ins_type are assembler instructions and macro operations */ static final int max_ins_type = 100; // RPI 315 #631 #984
+    /** operation types 1 to max_ins_type - 1 are machine instruction formats; type 0 is a comment line; types above max_ins_type are assembler instructions and macro operations */ static final int max_ins_type = 100; // RPI 315 #631 #985
     /** variable      */ static final int max_asm_type = 200; //         #631
     /** variable      */ static final int max_mac_type = 300; //         #631
 
@@ -1339,7 +1339,7 @@ public  class  tz390 {
     //  4.  Change pz390 op_type_offset and op_type_mask if new primary opcode
     //  5.  Change pz390 trace_psw routine to add new case formats
     //  int[]    op_type = // Static content removed, content now generated RPI 1209
-    /** operation type of each operation code, indexed like op_name: 0 for a comment line, a machine instruction format if below max_ins_type, else a code for an assembler instruction or macro operation */ int[]    op_type = null; // See process_opcodes() RPI 1209 #984
+    /** operation type of each operation code, indexed like op_name: 0 for a comment line, a machine instruction format if below max_ins_type, else a code for an assembler instruction or macro operation */ int[]    op_type = null; // See process_opcodes() RPI 1209 #985
     /** variable      */ int      op_code_index = -1;
                          //String[] op_code = // Static content removed, content now generated RPI 1209
     /** variable      */ String[] op_code = null; // See process_opcodes() RPI 1209

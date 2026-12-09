@@ -17,9 +17,9 @@
 * along with this program; if not, see https://www.gnu.org/licenses.
 *********************************************************************
 * 2026-12-09 PTL #984 Report an unresolved EQU length attribute
-* E1 takes its length attribute from FLD through four forward
-* references. With the default MAXPASS az390 must end with error 212.
-* All the symbols have value 0.
+* E1 takes its length attribute from FLD through a chain of five
+* forward references. With the default MAXPASS az390 ends with
+* error 212. All the symbols have value 0.
 *********************************************************************
 TESTEQUE CSECT
 E1       EQU   E2

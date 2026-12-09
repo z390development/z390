@@ -16,7 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program; if not, see https://www.gnu.org/licenses.
 *********************************************************************
-* 2026-12-10 PTL #984 Set label length attribute by statement type
+* 2026-12-10 PTL #985 Set label length attribute by statement type
 * Test the length attribute of symbols in the name field of LTORG,
 * CNOP, ORG, CCW, CCW0, CCW1, DC, DS and a machine instruction.
 * HLASM Language Reference, EQU instruction: a symbol that names

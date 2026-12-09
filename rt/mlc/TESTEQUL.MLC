@@ -18,7 +18,7 @@
 *********************************************************************
 * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
 * 2026-12-10 PTL #984 Add cases for a leftmost term in parentheses
-* 2026-12-10 PTL #984 Add cases for symbols equated to labels on
+* 2026-12-10 PTL #984 #985 Add cases for symbols equated to labels on
 *                     LTORG, CNOP, CCW and ORG
 * Test the length attribute of EQU symbols without a length operand.
 * HLASM Language Reference, EQU instruction: the length attribute is
