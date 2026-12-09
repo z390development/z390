@@ -1,0 +1,70 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-10 PTL #984 Set label length attribute by statement type
+* Test the length attribute of symbols in the name field of LTORG,
+* CNOP, ORG, CCW, CCW0, CCW1, DC, DS and a machine instruction.
+* HLASM Language Reference, EQU instruction: a symbol that names
+* CCW, CCW0 or CCW1 has length attribute 8; one that names another
+* assembler instruction, except DC and DS, has 1. A symbol that names
+* DC or DS has the length of the first constant; one that names a
+* machine instruction has the length of the instruction.
+* The CNOP generates 2 bytes of padding.
+*********************************************************************
+         MACRO
+         TEST  &SYM,&LEN
+         LA    R1,L'&SYM
+         CHI   R1,&LEN
+         BE    OK&SYSNDX
+         WTO   'TESTLABL FAIL AT &SYM EXPECTED &LEN'
+         MVI   FAILED,C'Y'
+OK&SYSNDX DS    0H
+         MEND
+TESTLABL SUBENTRY
+         EQUREGS
+         TEST  LPOOL,1             symbol naming LTORG
+         TEST  CN,1                symbol naming CNOP
+         TEST  OG,1                symbol naming ORG
+         TEST  CW,8                symbol naming CCW
+         TEST  CW0,8               symbol naming CCW0
+         TEST  CW1,8               symbol naming CCW1
+         TEST  DCL,7               symbol naming DC
+         TEST  DSL,4               symbol naming DS
+         TEST  MACH,6              symbol naming a machine instruction
+         CLI   FAILED,C'Y'
+         BE    ERROR
+         WTO   'TESTLABL LABEL LENGTH ATTRIBUTES OK'
+         SUBEXIT
+ERROR    WTO   'TESTLABL ERROR IN LABEL LENGTH ATTRIBUTE'
+         SUBEXIT RC=12
+TO       DS    CL80
+FROM     DS    CL240
+         DS    CL5
+LPOOL    LTORG
+         DS    CL5
+CN       CNOP  0,4
+         DS    CL5
+OG       ORG
+CW       CCW   X'02',0,X'20',5
+CW0      CCW0  X'02',0,X'20',5
+CW1      CCW1  X'02',0,X'20',5
+DCL      DC    CL7' '
+DSL      DS    3CL4
+MACH     MVC   TO,FROM
+FAILED   DC    C'N'
+         END

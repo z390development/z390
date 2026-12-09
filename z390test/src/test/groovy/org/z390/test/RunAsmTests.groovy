@@ -299,6 +299,13 @@ class RunAsmTests extends z390Test {
         assert expected == errLines, "TESTEQUE.ERR diagnostics differ from TESTEQUE.TF1"
     }
     @Test
+    void test_TESTLABL() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTLABL"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTLABL FAIL AT') }.join('; ')
+        assert rc == 0, "label length attribute wrong: ${failed}"
+    }
+    @Test
     void test_ZOPCHECK() {
         var syscpyOption = "SYSCPY(${basePath('zopcheck')}+${basePath('mac')})"
         this.env = ['SNAPOUT': basePath('zopcheck', 'SNAPOUT.TXT')]

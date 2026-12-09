@@ -451,6 +451,7 @@ import javax.swing.JTextArea;
  * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
  * 2026-12-10 PTL #984 Report an EQU length attribute that still changes in the last pass
  * 2026-12-10 PTL #984 Take the EQU length attribute from a term in parentheses
+ * 2026-12-10 PTL #984 Set the length attribute of a label by statement type
  *****************************************************/
 
 
@@ -519,7 +520,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int mac_inline_op_other = 226; // rpi 581
 
     /** true after log_error or abort_error reported an error for the current statement; parse_bal_line sets it to false for each statement */ boolean bal_abort = false; // #984
-    /** variable      */ int bal_op_index = 0;
+    /** result of find_bal_op for the statement being assembled: the index of its operation code in the tz390 operation tables (op_name, op_type); 0 for a comment or empty line; mac_inline_op_other for an unknown operation inside an inline macro; -1 if the operation code is missing or not known; not set in lookahead mode */ int bal_op_index = 0; // #984
     /** variable      */ int end_loc = 0; // RPI 605
     /** variable      */ boolean report_label_changes = true; // RPI 605
     /** variable      */ boolean report_equ_changes = true;   // RPI 605
@@ -541,7 +542,7 @@ public  class  az390 implements Runnable {
     /** variable      */ Thread  az390_thread = null;     // RPI 415
     /** variable      */ boolean az390_running = false;   // RPI 415
     /** variable      */ boolean mz390_call = false;      // RPI 415
-    /** variable      */ boolean lookahead_mode  = false; // RPI 415
+    /** true while mz390 loads the source and has az390 define DS, DC, EQU and other labels ahead of the assembly passes */ boolean lookahead_mode  = false; // RPI 415 #984
     /** variable      */ boolean sym_lock = false;
     /** variable      */ String  sym_lock_desc = null;
     /** variable      */ final Lock      lock            = new ReentrantLock();
@@ -628,7 +629,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int loc_ctr = 0;
     /** variable      */ int loc_start = 0;
     /** variable      */ int start_loc = 0; // Value specified on START instruction // RPI 1523
-    /** variable      */ int loc_len = 0;
+    /** number of bytes added to the location counter after the current statement: the length of a machine instruction or the padding of a CNOP; 0 for other statements */ int loc_len = 0; // #984
     /** variable      */ int cur_esd_sid = 0;
     /** variable      */ int tot_esd = 0;
     /** variable      */ int cur_esd = 0;
@@ -1064,7 +1065,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean dc_dec_point = false; // rpi 777 decimal point found in P/Z
     /** variable      */ int dc_dec_scale = 0;         // rpi 777 decimals to right of poind
     /** variable      */ int dc_exp       = 0;
-    /** variable      */ int dc_first_len = 0;
+    /** length in bytes of the first constant of the DC, DS or literal processed last */ int dc_first_len = 0; // #984
     /** variable      */ int dc_first_dup = 9; // RPI 1200
     /** variable      */ int dc_first_loc = 0;
     /** variable      */ char dc_first_type = ' ';     // dc first field type char
@@ -6964,12 +6965,12 @@ public  class  az390 implements Runnable {
                 }
                 sym_loc[cur_sid] = loc_start;
                 if (loc_len == 0) {
-                    sym_len[cur_sid] = dc_first_len;
+                    sym_len[cur_sid] = get_label_len(); // #984
                     sym_scale[cur_sid] = dc_first_scale; // RPI 481
                     sym_dc_type[cur_sid]     = (byte) dc_first_type; // RPI 790
                     sym_dc_type_sfx[cur_sid] = (byte) dc_first_type_sfx; // RIP 790
                 } else {
-                    sym_len[cur_sid] = loc_len;
+                    sym_len[cur_sid] = get_label_len(); // #984
                 }
             }
         } else if (sym_def[cur_sid] > sym_def_ref
@@ -7002,14 +7003,48 @@ public  class  az390 implements Runnable {
         sym_esd[cur_sid]   = cur_esd;
         sym_loc[cur_sid]   = loc_start;
         if (loc_len == 0) {
-            sym_len[cur_sid]   = dc_first_len;
+            sym_len[cur_sid]   = get_label_len(); // #984
             sym_scale[cur_sid] = dc_first_scale; // RPI 481
             sym_dc_type[cur_sid]     = (byte)dc_first_type; // RPI 790
             sym_dc_type_sfx[cur_sid] = (byte)dc_first_type_sfx;
         } else {
-            sym_len[cur_sid] = loc_len;
+            sym_len[cur_sid] = get_label_len(); // #984
         }
     }
+
+
+
+    /**                                                                            // #984
+     * return the length attribute of the label of the current statement.          // #984
+     * In lookahead mode the result is dc_first_len for every statement.           // #984
+     * Outside lookahead mode the first rule that applies gives the result:        // #984
+     * <ol>                                                                        // #984
+     *  <li>DC, DS: dc_first_len, the length of the first constant</li>            // #984
+     *  <li>CCW, CCW0, CCW1: 8</li>                                                // #984
+     *  <li>machine instruction with loc_len not 0: loc_len, the length            // #984
+     *      of the instruction</li>                                                // #984
+     *  <li>any other statement: 1. This is any other assembler                    // #984
+     *      instruction, and a machine instruction with loc_len 0</li>             // #984
+     * </ol>                                                                       // #984
+     *                                                                             // #984
+     * @return length attribute of the label                                       // #984
+     */                                                                            // #984
+    private int get_label_len() {                                                  // #984
+        if (lookahead_mode) {                                                      // #984
+            return dc_first_len;                                                   // #984
+        }                                                                          // #984
+        int op_type = tz390.op_type[bal_op_index]; // operation type of the current statement; below tz390.max_ins_type for a machine instruction #984
+        if (op_type == 104 || op_type == 105) { // DC, DS                          // #984
+            return dc_first_len;                                                   // #984
+        }                                                                          // #984
+        if (op_type >= 101 && op_type <= 103) { // CCW, CCW0, CCW1                 // #984
+            return 8;                                                              // #984
+        }                                                                          // #984
+        if (op_type < tz390.max_ins_type && loc_len != 0) { // machine instruction // #984
+            return loc_len;                                                        // #984
+        }                                                                          // #984
+        return 1;                                                                  // #984
+    }                                                                              // #984
 
 
 
