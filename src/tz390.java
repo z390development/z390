@@ -346,7 +346,7 @@ import javax.swing.JTextArea;
  * 2025-02-15 AFK      Fix/Add javadoc comments
  * 2026-08-08 #807 Fix issues flagged by linter
  * 2026-12-09 PTL #985 Describe op_type and max_ins_type
- * 2026-12-10 PTL #984 Describe opt_maxsym
+ * 2026-12-10 PTL #984 Describe opt_maxsym and opt_maxpass
  *****************************************************/
 
 
@@ -484,7 +484,7 @@ public  class  tz390 {
     /** variable      */ int opt_maxline = 400000;  // issue #343 increased from 200000 to 400000
     /** variable      */ int opt_maxlog  = 1000000; // RPI 731
     /** variable      */ int opt_maxparm = 10000;
-    /** variable      */ int opt_maxpass = 2;       // RPI 920 maximum az390 passes for nested symbol refs
+    /** option MAXPASS(num): maximum number of az390 passes that resolve symbols before the last pass; az390 adds the number of LOCTR statements and the passes in tot_equ_len_pass */ int opt_maxpass = 2;       // RPI 920 maximum az390 passes for nested symbol refs #984
     /** variable      */ int opt_maxpc   = 50000;  // RPI 439 pseudo code working set
     /** variable      */ int opt_maxque  = 1000;   // RPI 731 max CMD output queue
     /** variable      */ int opt_maxrld  = 10000;
