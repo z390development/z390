@@ -18,6 +18,8 @@
 *********************************************************************
 * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
 * 2026-12-10 PTL #984 Add cases for a leftmost term in parentheses
+* 2026-12-10 PTL #984 Add cases for symbols equated to labels on
+*                     LTORG, CNOP, CCW and ORG
 * Test the length attribute of EQU symbols without a length operand.
 * HLASM Language Reference, EQU instruction: the length attribute is
 * that of the leftmost (or only) term of the first operand; 1 if that
@@ -71,6 +73,11 @@ TESTEQUL SUBENTRY
          TEST  V3,240              ((symbol-symbol)/n)-n
          TEST  V4,1                (self-defining term+symbol)
          TEST  V5,1                (length attribute reference)
+         TEST  K1,1                symbol equated to a LTORG label
+         TEST  K2,1                symbol equated to a CNOP label
+         TEST  K3,8                symbol equated to a CCW label
+         TEST  K4,1                symbol equated to an ORG label
+         TEST  U8,8                unary minus before a CCW label
          CLI   FAILED,C'Y'
          BE    ERROR
          WTO   'TESTEQUL EQU LENGTH ATTRIBUTES OK'
@@ -117,6 +124,17 @@ V3       EQU   ((FROM-TO)/4)-1
 V4       EQU   (5+FLD)
 V5       EQU   (L'FLD)
 LATER2   DS    CL5
+LPOOL    LTORG
+         DS    CL5
+CN       CNOP  0,4
+         DS    CL5
+OG       ORG
+CW       CCW   X'02',0,X'20',5
+K1       EQU   LPOOL
+K2       EQU   CN
+K3       EQU   CW
+K4       EQU   OG
+U8       EQU   -CW
 FAILED   DC    C'N'
 TESTDS   DSECT
          DS    CL40

@@ -904,7 +904,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_equ     = false; // RPI 749
     /** variable      */ boolean exp_lit_mod = false; // RPI 749
     /** variable      */ int exp_len = 1;
-    /** default length attribute for an EQU symbol, set by calc_exp: sym_len of the expression's leftmost term, after any unary operators and left parentheses, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
+    /** default length attribute for an EQU symbol, set to 1 by calc_exp and set by push_exp_sym to sym_len of the expression's leftmost term, after any unary operators and left parentheses, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
     /** number of values on the expression value stack (exp_stk_sym_esd, exp_stk_sym_val) */ int tot_exp_stk_sym = 0; // #984
     /** number of operators on the expression operator stack (exp_stk_op) */ int tot_exp_stk_op  = 0; // #984
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
@@ -7369,6 +7369,7 @@ public  class  az390 implements Runnable {
      *  <li>exp_val = abs or rel offset</li>
      *  <li>exp_esd = abs 0 or cst/dst esd</li>
      *  <li>exp_index = index to terminator which can be end of string, or ()</li>
+     *  <li>exp_equ_len = length attribute of the leftmost term, as described for exp_equ_len</li> // #984
      * </ol>
      *
      * @param loc_ctr_offset offset from location counter for (relocatable) expression position  // #659
@@ -8021,7 +8022,9 @@ public  class  az390 implements Runnable {
 
     /**
      * push symbol on stack else abort<br />
-     * set cur_sid > 0 used by L'
+     * set cur_sid > 0 used by L'<br />                                  // #984
+     * set exp_equ_len to sym_len of the symbol if it is the leftmost term // #984
+     * and of type sym_rel, sym_sdt or sym_rld                             // #984
      */
     private void push_exp_sym() {
         if (inc_tot_exp_stk_sym()) {
@@ -8090,7 +8093,8 @@ public  class  az390 implements Runnable {
      * Note: Literal must be first term in exp
      *     since it may use calc_exp during
      *     DC processing and then resets
-     *     exp stack with lit address
+     *     exp stack with lit address<br />                    // #984
+     * exp_equ_len keeps the value it had before the literal // #984
      */
     private void push_exp_lit() {  // RPI 365
         cur_sid = -1; // RPI 365
@@ -11770,10 +11774,13 @@ public  class  az390 implements Runnable {
      *  <li>Set sym_len to optional 2nd pos value else set sym_len to       // #984
      *      the length attribute of the leftmost term of the 1st pos value, // #984
      *      after any unary operators and left parentheses,                 // #984
-     *      or 1 if that term is not a label or an EQU symbol.</li>         // #984
+     *      or 1 if that term is not a symbol of type sym_rel,              // #984
+     *      sym_sdt or sym_rld.</li>                                        // #984
      *  <li>Set sym_attr to optional 3rd pos value.</li>
      *  <li>Set sym_attrp 4th program type</li>
      *  <li>Set sym_attra 5th assembler type</li>
+     *  <li>Request another pass if sym_len changed; in the last pass,   // #984
+     *      report error 212 once per pass for a changed sym_len.</li>     // #984
      * </ol>
      */
     public void process_equ() { // RPI 415
