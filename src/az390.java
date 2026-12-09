@@ -513,7 +513,7 @@ public  class  az390 implements Runnable {
     /** variable      */ String bal_op = null;
     /** variable      */ boolean bal_op_ok = false;
     /** variable      */ boolean bal_label_ok = false; // RPI 451
-    /** variable      */ String bal_parms = null;
+    /** operand field of the statement being assembled, as set by parse_bal_line; null if the statement has no operands */ String bal_parms = null; // #984
     /** variable      */ boolean list_use = false;
     /** variable      */ int mac_inline_level = 0;      // rpi 581
     /** variable      */ int mac_inline_op_macro = 220; // rpi 581
@@ -734,8 +734,8 @@ public  class  az390 implements Runnable {
     /** variable      */ int[]    sym_loc         = null;
     /** variable      */ int[]    sym_max_loc     = null;
     /** length attribute of each symbol, indexed by symbol id; for a section name, the length generated so far in the section, set by update_sect and cleared by update_sects */ int[]    sym_len         = null; // #984
-    /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid; else 0; 0 for every symbol in lookahead mode; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
-    /** for an EQU symbol whose value was not evaluated because of an error, the name of the leftmost term of that value, as set in exp_equ_len_name; else null; resolve_equ_len_chains sets sym_equ_len_sid from it and sets it to null; indexed by symbol id */ String[] sym_equ_len_name = null; // #984
+    /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid or by resolve_equ_len_chains from sym_equ_len_name; else 0; 0 for every symbol in lookahead mode; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
+    /** for an EQU symbol whose value was not evaluated because of an error and whose operand field has no comma, the name of the leftmost term of that value, as set in exp_equ_len_name; else null; resolve_equ_len_chains sets sym_equ_len_sid from it and sets it to null; indexed by symbol id */ String[] sym_equ_len_name = null; // #984
     /** variable      */ int[]    sym_sect_type   = null;
     /** variable      */ int[]    sym_sect_prev   = null;
     /** variable      */ int[]    sym_sect_next   = null;
@@ -891,7 +891,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_eot  = false; // end of text terminator
     /** variable      */ String  exp_term_op = "~";
     /** variable      */ String  exp_start_op = exp_term_op;
-    /** variable      */ String  exp_token = null;
+    /** text of the term or operator that calc_exp took last from the expression: a symbol name when push_exp_sym is called */ String  exp_token = null; // #984
     /** variable      */ String  exp_op    = " ";
     /** variable      */ int     sym_esd1  = 0;
     /** variable      */ int     sym_esd2  = 0;
@@ -11843,7 +11843,8 @@ public  class  az390 implements Runnable {
      *      or 0 for a 2nd pos value, another leftmost term or          // #984
      *      lookahead mode.</li>                                         // #984
      *  <li>Request another pass if sym_len changed; in the last pass,   // #984
-     *      report error 212 once per pass for a changed sym_len.</li>     // #984
+     *      report error 212 for the first statement that changes        // #984
+     *      sym_len, unless that statement already has an error.</li>    // #984
      *  <li>If the 1st pos value is not evaluated because of an error,   // #984
      *      report error 53 and leave sym_loc and sym_len unchanged;     // #984
      *      outside lookahead mode and without a comma in the operand    // #984

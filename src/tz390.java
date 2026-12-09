@@ -346,6 +346,7 @@ import javax.swing.JTextArea;
  * 2025-02-15 AFK      Fix/Add javadoc comments
  * 2026-08-08 #807 Fix issues flagged by linter
  * 2026-12-09 PTL #985 Describe op_type and max_ins_type
+ * 2026-12-10 PTL #984 Describe opt_maxsym
  *****************************************************/
 
 
@@ -487,7 +488,7 @@ public  class  tz390 {
     /** variable      */ int opt_maxpc   = 50000;  // RPI 439 pseudo code working set
     /** variable      */ int opt_maxque  = 1000;   // RPI 731 max CMD output queue
     /** variable      */ int opt_maxrld  = 10000;
-    /** variable      */ int opt_maxsym  = 50000;
+    /** option MAXSYM(num): maximum number of symbols in one macro assembly; the number of entries in the symbol tables of az390 and mz390 */ int opt_maxsym  = 50000; // #984
     /** variable      */ int opt_mnote   = 0; // RPI 1142 (0 all, 1 az only, 2 mz only)
 
 
