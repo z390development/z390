@@ -293,6 +293,10 @@ class RunAsmTests extends z390Test {
         this.printOutput()
         String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUC FAIL AT') }.join('; ')
         assert rc == 0, "EQU length chain wrong: ${failed}"
+        rc = this.asmlg(basePath("rt", "mlc", "TESTEQUC"), *options, 'maxpass(1)')
+        this.printOutput()
+        failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUC FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain wrong with MAXPASS(1): ${failed}"
     }
     @Test
     void test_TESTEQUE() { // expect error 212

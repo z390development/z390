@@ -19,13 +19,13 @@
 * 2026-12-09 PTL #984 Report an unresolved EQU length attribute
 * 2026-12-10 PTL #984 Test a length operand that is still unresolved
 *                     in the last pass
-* The length operand of Q2 is the value of Q3, which Q3, Q4 and Q5
-* resolve as forward references, one in each pass. With the default
-* MAXPASS that value first reaches Q2 in the last pass, after Q1 was
-* assembled with the old length. az390 must end with error 212, as
-* it ends with error 188 for an EQU value that changes in the last
-* pass. Q2 has the constant value 5, so error 188 does not report
-* this.
+* The length operand of Q2 is the value of Q3.
+* Q3, Q4 and Q5 are forward references.
+* With the default MAXPASS the value 7 reaches the length operand
+* of Q2 in the last pass, after Q1 was assembled.
+* The value of Q2 is the constant 5.
+* az390 must end with error 212 and return code 12.
+* TESTEQUE.TF1 holds the expected messages with the line number of Q2.
 *********************************************************************
 TESTEQUE CSECT
 Q1       EQU   Q2
