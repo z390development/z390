@@ -734,7 +734,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int[]    sym_loc         = null;
     /** variable      */ int[]    sym_max_loc     = null;
     /** length attribute of each symbol, indexed by symbol id; for a section name, the length generated so far in the section, set by update_sect and cleared by update_sects */ int[]    sym_len         = null; // #984
-    /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid; else 0; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
+    /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid; else 0; 0 for every symbol in lookahead mode; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
     /** variable      */ int[]    sym_sect_type   = null;
     /** variable      */ int[]    sym_sect_prev   = null;
     /** variable      */ int[]    sym_sect_next   = null;
@@ -11808,7 +11808,8 @@ public  class  az390 implements Runnable {
      *  <li>Set sym_attrp 4th program type</li>
      *  <li>Set sym_attra 5th assembler type</li>
      *  <li>Set sym_equ_len_sid to the symbol id of that leftmost term,  // #984
-     *      or 0 for a 2nd pos value or another leftmost term.</li>      // #984
+     *      or 0 for a 2nd pos value, another leftmost term or          // #984
+     *      lookahead mode.</li>                                         // #984
      *  <li>Request another pass if sym_len changed; in the last pass,   // #984
      *      report error 212 once per pass for a changed sym_len.</li>     // #984
      * </ol>
@@ -11846,7 +11847,11 @@ public  class  az390 implements Runnable {
                     }
                 }
                 sym_loc[store_sid] = exp_val;
-                sym_equ_len_sid[store_sid] = exp_equ_len_sid; // #984
+                if (lookahead_mode) { // #984
+                    sym_equ_len_sid[store_sid] = 0; // #984
+                } else { // #984
+                    sym_equ_len_sid[store_sid] = exp_equ_len_sid; // #984
+                } // #984
                 if (exp_equ_len_sid > 0) { // #984
                     sym_len[store_sid] = sym_len[exp_equ_len_sid]; // #984
                 } else { // #984
