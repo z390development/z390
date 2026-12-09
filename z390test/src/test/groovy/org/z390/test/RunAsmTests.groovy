@@ -299,6 +299,24 @@ class RunAsmTests extends z390Test {
         assert rc == 0, "EQU length chain wrong with MAXPASS(1): ${failed}"
     }
     @Test
+    void test_TESTEQUP() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUP"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUP FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain to another section wrong: ${failed}"
+    }
+    @Test
+    void test_TESTEQUG() { // expect error 212
+        int rc = this.asm(basePath("rt", "mlc", "TESTEQUG"), *options, 'notiming')
+        this.printOutput()
+        assert rc == 12
+        loadFile(basePath("rt", "mlc", "TESTEQUG.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def errLines = fileData.get('ERR').readLines()
+                .findAll { !it.contains('MZ390') && !it.contains('FID=') }
+        assert expected == errLines, "TESTEQUG.ERR diagnostics differ from TESTEQUG.TF1"
+    }
+    @Test
     void test_TESTEQUE() { // expect error 212
         int rc = this.asm(basePath("rt", "mlc", "TESTEQUE"), *options, 'notiming')
         this.printOutput()
