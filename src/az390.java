@@ -450,6 +450,7 @@ import javax.swing.JTextArea;
  * 2026-10-04 AFK #943 Error 188 First EQU change
  * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
  * 2026-12-10 PTL #984 Report an EQU length attribute that still changes in the last pass
+ * 2026-12-10 PTL #984 Take the EQU length attribute from a term in parentheses
  *****************************************************/
 
 
@@ -902,7 +903,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean exp_equ     = false; // RPI 749
     /** variable      */ boolean exp_lit_mod = false; // RPI 749
     /** variable      */ int exp_len = 1;
-    /** default length attribute for an EQU symbol, set by calc_exp: sym_len of the expression's leftmost term, after any unary operators, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
+    /** default length attribute for an EQU symbol, set by calc_exp: sym_len of the expression's leftmost term, after any unary operators and left parentheses, if that term is a symbol of type sym_rel, sym_sdt or sym_rld, which is 0 for a symbol whose length attribute is not set yet; 1 for any other leftmost term */ int exp_equ_len = 1; // #984
     /** number of values on the expression value stack (exp_stk_sym_esd, exp_stk_sym_val) */ int tot_exp_stk_sym = 0; // #984
     /** number of operators on the expression operator stack (exp_stk_op) */ int tot_exp_stk_op  = 0; // #984
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
@@ -7999,7 +8000,7 @@ public  class  az390 implements Runnable {
                     exp_first_sym_len = false;
                     exp_len = sym_len[cur_sid];
                 }
-                if (tot_exp_stk_sym == 1 && only_unary_ops_pending() // #984
+                if (tot_exp_stk_sym == 1 && no_attr_op_pending()    // #984
                         && (sym_type[cur_sid] == sym_rel             // #984
                             || sym_type[cur_sid] == sym_sdt          // #984
                             || sym_type[cur_sid] == sym_rld)) {      // #984
@@ -8029,13 +8030,15 @@ public  class  az390 implements Runnable {
 
     /**                                                                    // #984
      * check the operators that precede the term being pushed.             // #984
-     * Unary operators may precede the leftmost term, as in +FLD or ++FLD. // #984
+     * Unary operators and left parentheses may precede the leftmost       // #984
+     * term, as in +FLD, (FLD)+2 or ((FLD-TO)/4)-1. L', I' and S' may not. // #984
      *                                                                     // #984
-     * @return true if the operator stack is empty or holds only U+ and U- // #984
+     * @return true if the operator stack holds nothing but U+, U- and (   // #984
      */                                                                    // #984
-    private boolean only_unary_ops_pending() {                             // #984
+    private boolean no_attr_op_pending() {                                 // #984
         for (int index = 0; index < tot_exp_stk_op; index++) { // index into exp_stk_op #984
-            if (exp_stk_op[index].charAt(0) != 'U') {                      // #984
+            char op = exp_stk_op[index].charAt(0); // first character of the operator; U for U+ and U- #984
+            if (op != 'U' && op != '(') {                                  // #984
                 return false;                                              // #984
             }                                                              // #984
         }                                                                  // #984
@@ -11731,7 +11734,7 @@ public  class  az390 implements Runnable {
      *  <li>Set sym_loc to first pos value</li>
      *  <li>Set sym_len to optional 2nd pos value else set sym_len to       // #984
      *      the length attribute of the leftmost term of the 1st pos value, // #984
-     *      after any unary operators,                                      // #984
+     *      after any unary operators and left parentheses,                 // #984
      *      or 1 if that term is not a label or an EQU symbol.</li>         // #984
      *  <li>Set sym_attr to optional 3rd pos value.</li>
      *  <li>Set sym_attrp 4th program type</li>

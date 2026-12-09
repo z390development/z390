@@ -17,14 +17,16 @@
 * along with this program; if not, see https://www.gnu.org/licenses.
 *********************************************************************
 * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
+* 2026-12-10 PTL #984 Add cases for a leftmost term in parentheses
 * Test the length attribute of EQU symbols without a length operand.
 * HLASM Language Reference, EQU instruction: the length attribute is
 * that of the leftmost (or only) term of the first operand; 1 if that
 * term is *, a self-defining term, a length attribute reference or a
 * section name.
-* Unary operators before the leftmost term do not change which term
-* is the leftmost one. A symbol inside a literal is not the leftmost
-* term of the expression that contains the literal.
+* Unary operators and left parentheses before the leftmost term do
+* not change which term is the leftmost one. A symbol inside a
+* literal is not the leftmost term of the expression that contains
+* the literal.
 * P1 needs option MAXPASS(3).
 *********************************************************************
          MACRO
@@ -64,6 +66,11 @@ TESTEQUL SUBENTRY
          TEST  U9,5                unary plus before forward reference
          TEST  U10,8               unary minus before symbol+n
          TEST  G1,8                literals after the leftmost term
+         TEST  V1,8                (symbol)+n
+         TEST  V2,8                unary plus before (symbol+n)
+         TEST  V3,240              ((symbol-symbol)/n)-n
+         TEST  V4,1                (self-defining term+symbol)
+         TEST  V5,1                (length attribute reference)
          CLI   FAILED,C'Y'
          BE    ERROR
          WTO   'TESTEQUL EQU LENGTH ATTRIBUTES OK'
@@ -104,6 +111,11 @@ U7       EQU   +MACH
 U9       EQU   +LATER2
 U10      EQU   -FLD+2
 G1       EQU   FLD-=A(TO)+=A(FROM)
+V1       EQU   (FLD)+2
+V2       EQU   +(FLD+1)
+V3       EQU   ((FROM-TO)/4)-1
+V4       EQU   (5+FLD)
+V5       EQU   (L'FLD)
 LATER2   DS    CL5
 FAILED   DC    C'N'
 TESTDS   DSECT
