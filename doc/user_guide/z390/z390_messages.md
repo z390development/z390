@@ -756,6 +756,7 @@ be expected to be completely up-to-date. In case of doubt, consult the java code
 | 210 | invalid SYSLIST numeric reference                                                                                   | mz390.java    |
 | 211 | END invalid 24 bit entry address - {hex_rcd}                                                                        | az390.java    |
 | 211 | duplicate keyword parm on call {key}={key_parm}                                                                     | mz390.java    |
+| 212 | first equ length change for {sym_name} from {len} to {len}                                                          | az390.java    |
 | 212 | invalid string in SETB expression                                                                                   | mz390.java    |
 | 213 | invalid string in SETB expression                                                                                   | mz390.java    |
 | 214 | invalid string in SETB expression                                                                                   | mz390.java    |

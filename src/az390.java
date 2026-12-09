@@ -449,6 +449,7 @@ import javax.swing.JTextArea;
  * 2026-09-12 RJS #877 Do not display stale object code on error lines
  * 2026-10-04 AFK #943 Error 188 First EQU change
  * 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
+ * 2026-12-10 PTL #984 Report an EQU length attribute that still changes in the last pass
  *****************************************************/
 
 
@@ -516,11 +517,12 @@ public  class  az390 implements Runnable {
     /** variable      */ int mac_inline_op_mend  = 221; // rpi 581
     /** variable      */ int mac_inline_op_other = 226; // rpi 581
 
-    /** variable      */ boolean bal_abort = false;
+    /** true after log_error or abort_error reported an error for the current statement; parse_bal_line sets it to false for each statement */ boolean bal_abort = false; // #984
     /** variable      */ int bal_op_index = 0;
     /** variable      */ int end_loc = 0; // RPI 605
     /** variable      */ boolean report_label_changes = true; // RPI 605
     /** variable      */ boolean report_equ_changes = true;   // RPI 605
+    /** true until error 212 is reported in the current pass */ boolean report_equ_len_changes = true; // #984
     /** variable      */ boolean bal_eof = false;
     /** variable      */ boolean end_found = false;
     /** variable      */ String end_entry = "";    // RPI 1197
@@ -715,7 +717,7 @@ public  class  az390 implements Runnable {
     /** variable      */ byte prev_sect_type = sym_cst;
     /** variable      */ String private_csect = "$PRIVATE"; // RPI 995
     /** variable      */ String[] sym_type_desc = { "ABS", "CST", "DST", "ENT", "EXT", "REL", "RLD", "LCT", "WXT", "UND" }; // RPI182 RPI 694
-    /** variable      */ String[] sym_name        = null;
+    /** name of each symbol, indexed by symbol id */ String[] sym_name        = null; // #984
     /** variable      */ int[]    sym_def         = null;
     /** type code of each symbol (sym_sdt to sym_und), indexed by symbol id */ byte[]   sym_type        = null; // #984
     /** variable      */ byte[]   sym_dc_type     = null; // RPI 790
@@ -969,7 +971,7 @@ public  class  az390 implements Runnable {
      * object code text buffer variables
      ********************************************************
      */
-    /** variable      */ boolean gen_obj_code = false;
+    /** set to true when gen_obj_text starts the last pass, which generates the object code and the listing */ boolean gen_obj_code = false; // #984
     /** variable      */ String obj_code = "";
     /** variable      */ int    list_obj_loc  = 0;
     /** variable      */ String list_obj_code = "";
@@ -1686,6 +1688,7 @@ public  class  az390 implements Runnable {
                        ) ) {
                 report_label_changes = true; // RPI 632
                 report_equ_changes   = true; // RPI 632
+                report_equ_len_changes = true; // #984
                 prev_az390_errors = az390_errors;
                 az390_errors = 0;
                 az390_rc = 0; // RPI 1062
@@ -11837,6 +11840,10 @@ public  class  az390 implements Runnable {
                 }
                 if (sym_len[store_sid] != prev_sym_len) { // #984
                     sect_change_error(); // request another pass #984
+                    if (gen_obj_code && report_equ_len_changes && !bal_abort) { // last pass, no error yet on this statement #984
+                        report_equ_len_changes = false; // #984
+                        log_error(212,"first equ length change for " + sym_name[store_sid] + " from " + prev_sym_len + " to " + sym_len[store_sid]); // #984
+                    } // #984
                 } // #984
             } else {
                 log_error(53,"invalid equ expression");

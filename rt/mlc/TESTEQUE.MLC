@@ -1,0 +1,31 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-09 PTL #984 Report an unresolved EQU length attribute
+* E1 takes its length attribute from FLD through four forward
+* references. With the default MAXPASS az390 must end with error 212.
+* All the symbols have value 0.
+*********************************************************************
+TESTEQUE CSECT
+E1       EQU   E2
+E2       EQU   E3
+E3       EQU   E4
+E4       EQU   E5
+E5       EQU   FLD
+FLD      DS    CL8
+         END

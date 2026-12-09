@@ -51,6 +51,8 @@ bash/asml  rt/mlc/TESTX2C  trace noloadhigh $sysmac $optable
 bash/asmlg rt/mlc/TB2CX2C  trace noloadhigh $sysmac
 bash/asmlg rt/mlc/TLPSW    trace noloadhigh $sysmac
 bash/asmlg rt/mlc/TESTEQUL trace noloadhigh $sysmac 'maxpass(3)'
+bash/asm   rt/mlc/TESTEQUE trace noloadhigh notiming $sysmac || test $? -eq 12
+grep -v 'MZ390\|FID=' rt/mlc/TESTEQUE.ERR | diff - rt/mlc/TESTEQUE.TF1 || exit 8
 bash/asm   rt/mlc/ATTRIB\$O trace noloadhigh $sysmac
 rt/bash/zopcheck
 
