@@ -1753,19 +1753,23 @@ public  class  az390 implements Runnable {
     /**                                                                     // #984
      * set sym_len of each EQU symbol that takes its length attribute       // #984
      * from a leftmost term (sym_equ_len_sid &gt; 0) to sym_len of the      // #984
-     * symbol that ends its chain of leftmost terms, and request another    // #984
-     * pass if any sym_len changes; a chain that loops is left unchanged    // #984
+     * symbol that ends its chain of leftmost terms, or to 1 if the chain   // #984
+     * loops, and request another pass if any sym_len changes               // #984
      */                                                                     // #984
     private void resolve_equ_len_chains() { // #984
-        for (int sid = 1; sid <= tot_sym; sid++) { // #984
-            int end_sid = sid; // #984
-            int links = 0; // #984
+        for (int sid = 1; sid <= tot_sym; sid++) { // sid = symbol id of each symbol in turn #984
+            int end_sid = sid; // symbol id reached in the chain of leftmost terms that starts at sid #984
+            int links = 0; // number of leftmost terms followed from sid #984
             while (sym_equ_len_sid[end_sid] > 0 && links < tot_sym) { // #984
                 end_sid = sym_equ_len_sid[end_sid]; // #984
                 links++; // #984
             } // #984
-            if (sym_equ_len_sid[end_sid] == 0 && sym_len[sid] != sym_len[end_sid]) { // #984
-                sym_len[sid] = sym_len[end_sid]; // #984
+            int end_len = 1; // length attribute for sid: 1 if the chain loops, else sym_len of the symbol that ends the chain #984
+            if (sym_equ_len_sid[end_sid] == 0) { // #984
+                end_len = sym_len[end_sid]; // #984
+            } // #984
+            if (sym_len[sid] != end_len) { // #984
+                sym_len[sid] = end_len; // #984
                 sect_change_error(); // request another pass #984
             } // #984
         } // #984
