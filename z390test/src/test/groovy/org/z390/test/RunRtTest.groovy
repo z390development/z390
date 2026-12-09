@@ -142,6 +142,19 @@ class RunRtTest extends z390Test {
     }
 
     @Test
+    void test_TESTAWU1() {
+        // RPI 971: AW/AU add unnormalized must shift the smaller operand fully
+        // out once the characteristic difference reaches the mantissa width.
+        int rc = this.asmlg(basePath("rt", "test", "TESTAWU1"), *options)
+        this.printOutput()
+        assert rc == 0
+        loadFile(basePath('rt', 'test', "TESTAWU1.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def actual   = extractProgramLogLines(fileData.get('LOG'))
+        assert expected == actual, "TESTAWU1.LOG WTO lines differ from TESTAWU1.TF1"
+    }
+
+    @Test
     void test_TESTCTD1() {
         int rc = this.asmlg(basePath("rt", "test", "TESTCTD1"), *options)
         this.printOutput()

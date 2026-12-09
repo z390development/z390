@@ -17200,9 +17200,9 @@ public class pz390 {
         fp_exp2 =(byte)((fp_long2 >>> 56) & 0x7f);
         if (fp_exp1 >= fp_exp2) {
             fp_long1 = (fp_long1 & long_dh_man_bits);
-            fp_long2 = (fp_long2 & long_dh_man_bits) >>> ((fp_exp1-fp_exp2)*4);
+            fp_long2 = ((fp_exp1-fp_exp2)*4 >= 64) ? 0 : (fp_long2 & long_dh_man_bits) >>> ((fp_exp1-fp_exp2)*4); // rpi 971 shift >= 64 bits wraps mod 64 in Java; operand is fully shifted out
         } else if (fp_exp1 < fp_exp2) {
-            fp_long1 = (fp_long1 & long_dh_man_bits) >>> ((fp_exp2-fp_exp1)*4);
+            fp_long1 = ((fp_exp2-fp_exp1)*4 >= 64) ? 0 : (fp_long1 & long_dh_man_bits) >>> ((fp_exp2-fp_exp1)*4); // rpi 971 shift >= 64 bits wraps mod 64 in Java; operand is fully shifted out
             fp_long2 = (fp_long2 & long_dh_man_bits);
             fp_exp1  = fp_exp2;
         }
@@ -17252,9 +17252,9 @@ public class pz390 {
         fp_exp2 =(byte)((fp_int2 >>> 24) & 0x7f);
         if (fp_exp1 >= fp_exp2) {
             fp_int1 = (fp_int1 & int_eh_man_bits);
-            fp_int2 = (fp_int2 & int_eh_man_bits) >>> ((fp_exp1-fp_exp2)*4);
+            fp_int2 = ((fp_exp1-fp_exp2)*4 >= 32) ? 0 : (fp_int2 & int_eh_man_bits) >>> ((fp_exp1-fp_exp2)*4); // rpi 971 shift >= 32 bits wraps mod 32 in Java; operand is fully shifted out
         } else if (fp_exp1 < fp_exp2) {
-            fp_int1 = (fp_int1 & int_eh_man_bits) >>> ((fp_exp2-fp_exp1)*4);
+            fp_int1 = ((fp_exp2-fp_exp1)*4 >= 32) ? 0 : (fp_int1 & int_eh_man_bits) >>> ((fp_exp2-fp_exp1)*4); // rpi 971 shift >= 32 bits wraps mod 32 in Java; operand is fully shifted out
             fp_int2 = (fp_int2 & int_eh_man_bits);
             fp_exp1  = fp_exp2;
         }
