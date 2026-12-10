@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# testvcat: assemble, link, execute module that loads and walks the Z390CAT2 catalog
+
+########################################
+# setup
+########################################
+
+cd $(dirname $0)     # set to directory of script - z390/vsam2/bash
+cd ../..             # up to z390
+
+vsampath=vsam2
+zvsam="zvsam(2)"
+
+########################################
+# code
+########################################
+
+rc=0
+
+# build and execute TESTVCAT.390
+
+bash/asmlg ${vsampath}/mlc/TESTVCAT $1 $2 $3 $4 $5 "sys390(${vsampath}/mlc+linklib)" $zvsam
+rc=$?
+if [ $rc -ne 0 ]; then echo "error in testvcat"; fi
+
+exit $rc
