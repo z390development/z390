@@ -2137,7 +2137,7 @@ public class pz390 {
         case 0x35: // 730 "35" "LEDR" "RR"
             psw_check = false;
             ins_setup_rr();
-            fp_load_reg(rf1, tz390.fp_eh_type, fp_reg, rf2, tz390.fp_dh_type);
+            fp_load_rounded_eh(rf1, rf2); // RPI 972 LOAD ROUNDED long HFP to short HFP
             break;
         case 0x36: // 750 "36" "AXR" "RR"
             psw_check = false;
@@ -17945,6 +17945,47 @@ public class pz390 {
             // load fp_reg from memory without conv.
             fp_load_mem(reg_buff2,reg_buff_index1, reg_type1, reg_buff_index2, reg_type2);
         }
+    }
+
+
+
+    /**
+     * LRER/LEDR LOAD ROUNDED long HFP operand 2 to short HFP operand 1 (RPI 972).
+     *
+     * Notes:
+     * <ol>
+     *  <li>Rounds the 56-bit long fraction to 24 bits by adding one at the leftmost
+     *      dropped bit (bit 25 of the fraction) and propagating the carry, with the
+     *      sign ignored.</li>
+     *  <li>A carry out of the leftmost fraction digit shifts the fraction right one
+     *      hex digit and adds one to the characteristic.</li>
+     *  <li>Only the leftmost 32 bits of the target register are replaced; the rightmost
+     *      32 bits are left unchanged, per the Principles of Operation.</li>
+     * </ol>
+     *
+     * @param fp_index1 target register index (register number * 8)
+     * @param fp_index2 source register index (register number * 8)
+     */
+    private void fp_load_rounded_eh(int fp_index1, int fp_index2) {
+        fp_store_reg(fp_reg, fp_index2);              // materialize source long HFP raw bits
+        long src = fp_reg.getLong(fp_index2);
+        fp_store_reg(fp_reg, fp_index1);              // materialize target raw bits to keep its right word
+        int tgt_low = fp_reg.getInt(fp_index1 + 4);   // right 32 bits of target are preserved
+        int hi = (int) (src >>> 32);                  // sign + characteristic + high 24 fraction bits
+        int lo = (int) src;                           // low 32 fraction bits (the dropped part)
+        int sign = hi & 0x80000000;
+        int chr = (hi >>> 24) & 0x7f;
+        int frac = hi & 0x00ffffff;
+        if ((lo & 0x80000000) != 0) {                 // dropped remainder is at least one half
+            frac++;                                   // add one at the leftmost dropped bit
+            if ((frac & 0xff000000) != 0) {           // carry out of the fraction
+                frac >>>= 4;                          // shift fraction right one hex digit
+                chr++;                                // and add one to the characteristic
+            }
+        }
+        fp_reg_ctl[fp_index1 >>> 3] = fp_ctl_ld;
+        fp_reg.putInt(fp_index1, sign | (chr << 24) | (frac & 0x00ffffff));
+        fp_reg.putInt(fp_index1 + 4, tgt_low);
     }
 
 

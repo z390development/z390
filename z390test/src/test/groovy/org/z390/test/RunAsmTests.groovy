@@ -126,6 +126,12 @@ class RunAsmTests extends z390Test {
         assert rc == 0
     }
     @Test
+    void test_TESTLRER() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTLRER"), *options, 'optable(z390)')
+        this.printOutput()
+        assert rc == 0
+    }
+    @Test
     void test_IS714_1() {
         int rc = this.asml(basePath("rt", "mlc", "T714M1"), *options)
         this.printOutput()

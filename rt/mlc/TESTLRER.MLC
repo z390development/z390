@@ -1,0 +1,102 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2021 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* TESTLRER - regression test of LRER (LEDR), opcode X'35', RR format
+*            LOAD ROUNDED, long HFP operand 2 to short HFP operand 1.
+*
+* Issue #972: LRER truncated the long fraction instead of rounding it.
+* Per the Principles of Operation one is added at the leftmost dropped
+* fraction bit (bit 25) and the carry is propagated with the sign
+* ignored; a carry out of the fraction shifts it right one hex digit
+* and adds one to the characteristic. Only the leftmost 32 bits of the
+* target are replaced; the rightmost 32 bits stay unchanged.
+*
+* Pass 1 runs LRER F0,F0 (target = source) so the right word is the
+* source right word. Pass 2 runs LRER F2,F0 with the marker
+* X'A5A5A5A55A5A5A5A' preloaded in F2 so the right word stays
+* X'5A5A5A5A'. Each rounded result (full 8 bytes stored by STD) is
+* checked against the architected value with RT1 CCE; a mismatch
+* aborts the test with user abend 101.
+*
+* The 14 inputs and expected values are those in LRERTST.MLC attached
+* to issue #972, verified against Hercules MVS 3.8J.
+*********************************************************************
+         COPY  ASMMSP
+         PRINT DATA
+TESTLRER RT1   MAIN
+         EQUREGS
+F0       EQU   0
+F2       EQU   2
+MARK     DC    X'A5A5A5A55A5A5A5A'      pass 2 target marker
+RESULT   DS    D                        rounded result staged here
+*********************************************************************
+* T1 - pass 1: LRER F0,F0, then check the full 8-byte result
+*********************************************************************
+         MACRO
+         T1    &IN,&EXP
+         LD    F0,&IN                   long input
+         LRER  F0,F0                    round to short, target = source
+         STD   F0,RESULT
+         RT1   CCE,RESULT,&EXP,8
+         MEND
+*********************************************************************
+* T2 - pass 2: LRER F2,F0 with the marker preloaded in F2
+*********************************************************************
+         MACRO
+         T2    &IN,&EXP
+         LD    F0,&IN                   long input
+         LD    F2,MARK                  marker in the target
+         LRER  F2,F0                    round F0 into F2
+         STD   F2,RESULT
+         RT1   CCE,RESULT,&EXP,8
+         MEND
+*********************************************************************
+         RT1   START
+* pass 1: target register = source register (right word = source)
+         T1    =X'4110000000000000',=X'4110000000000000'  remainder 0
+         T1    =X'4110000020000000',=X'4110000020000000'  rem .125
+         T1    =X'4110000060000000',=X'4110000060000000'  rem .375
+         T1    =X'4110000066666666',=X'4110000066666666'  rem .4
+         T1    =X'4110000072000000',=X'4110000072000000'  rem .445
+         T1    =X'411000007FFFFFFF',=X'411000007FFFFFFF'  under half
+         T1    =X'4110000080000000',=X'4110000180000000'  half: up
+         T1    =X'41100000FFFFFFFF',=X'41100001FFFFFFFF'  under one: up
+         T1    =X'40FFFFFEFE4D4D66',=X'40FFFFFFFE4D4D66'  carry
+         T1    =X'401999999999999A',=X'4019999A9999999A'  0.1 long
+         T1    =X'40FFFFFF80000000',=X'4110000080000000'  carry out
+         T1    =X'C110000080000000',=X'C110000180000000'  sign kept
+         T1    =X'417E666666666666',=X'417E666666666666'  7.9 long
+         T1    =X'0000000000000000',=X'0000000000000000'  true zero
+* pass 2: target register differs, right word stays X'5A5A5A5A'
+         T2    =X'4110000000000000',=X'411000005A5A5A5A'  remainder 0
+         T2    =X'4110000020000000',=X'411000005A5A5A5A'  rem .125
+         T2    =X'4110000060000000',=X'411000005A5A5A5A'  rem .375
+         T2    =X'4110000066666666',=X'411000005A5A5A5A'  rem .4
+         T2    =X'4110000072000000',=X'411000005A5A5A5A'  rem .445
+         T2    =X'411000007FFFFFFF',=X'411000005A5A5A5A'  under half
+         T2    =X'4110000080000000',=X'411000015A5A5A5A'  half: up
+         T2    =X'41100000FFFFFFFF',=X'411000015A5A5A5A'  under one: up
+         T2    =X'40FFFFFEFE4D4D66',=X'40FFFFFF5A5A5A5A'  carry
+         T2    =X'401999999999999A',=X'4019999A5A5A5A5A'  0.1 long
+         T2    =X'40FFFFFF80000000',=X'411000005A5A5A5A'  carry out
+         T2    =X'C110000080000000',=X'C11000015A5A5A5A'  sign kept
+         T2    =X'417E666666666666',=X'417E66665A5A5A5A'  7.9 long
+         T2    =X'0000000000000000',=X'000000005A5A5A5A'  true zero
+         RT1   END
+         LTORG
+         END   TESTLRER
