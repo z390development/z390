@@ -1,0 +1,70 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-10 PTL #984 Test an EQU length chain to another section
+* Test the length attribute of E1, which takes it from FLD through
+* two forward references. FLD is at offset 0 of the CSECT SEC2.
+* MVC E1,SRC has no length and precedes the chain. X1 is a DS with
+* length L'E1 that precedes the chain; the test also checks that X2,
+* the label after X1, is 8 bytes after X1 and that MVC moved 8 bytes
+* to FLD. The test runs with the default MAXPASS.
+*********************************************************************
+         MACRO
+         TEST  &SYM,&LEN
+         LA    R1,L'&SYM
+         CHI   R1,&LEN
+         BE    OK&SYSNDX
+         WTO   'TESTEQUP FAIL AT &SYM EXPECTED &LEN'
+         MVI   FAILED,C'Y'
+OK&SYSNDX DS    0H
+         MEND
+TESTEQUP SUBENTRY
+         EQUREGS
+         L     R2,ASEC2
+         USING SEC2,R2
+         MVC   E1,SRC              length from the chain
+         CLC   FLD,SRC
+         BE    OKMVC
+         WTO   'TESTEQUP FAIL AT MVC EXPECTED 8 BYTES'
+         MVI   FAILED,C'Y'
+OKMVC    DS    0H
+         TEST  E1,8                two forward references
+         TEST  E2,8                one forward reference
+         TEST  X1,8                DS length from the chain
+         LA    R1,X2-X1
+         CHI   R1,8
+         BE    OKX2
+         WTO   'TESTEQUP FAIL AT X2 EXPECTED X1+8'
+         MVI   FAILED,C'Y'
+OKX2     DS    0H
+         CLI   FAILED,C'Y'
+         BE    ERROR
+         WTO   'TESTEQUP EQU LENGTH CHAIN OK'
+         SUBEXIT
+ERROR    WTO   'TESTEQUP ERROR IN EQU LENGTH CHAIN'
+         SUBEXIT RC=12
+X1       DS    CL(L'E1)
+X2       DS    0C
+E1       EQU   E2
+E2       EQU   FLD
+SRC      DC    CL20'ABCDEFGHIJKLMNOPQRST'
+FAILED   DC    C'N'
+ASEC2    DC    A(SEC2)
+SEC2     CSECT
+FLD      DS    CL8
+         END

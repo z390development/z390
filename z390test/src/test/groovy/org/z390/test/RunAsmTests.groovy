@@ -275,6 +275,60 @@ class RunAsmTests extends z390Test {
         assert this.fileData['LOG'].contains("LPSW S0C2 trapped"), "S0C2 Abend was not trapped"
     }
     @Test
+    void test_TESTEQUL() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUL"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUL FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length attribute wrong: ${failed}"
+    }
+    @Test
+    void test_TESTEQUC() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUC"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUC FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain wrong: ${failed}"
+        rc = this.asmlg(basePath("rt", "mlc", "TESTEQUC"), *options, 'maxpass(1)')
+        this.printOutput()
+        failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUC FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain wrong with MAXPASS(1): ${failed}"
+    }
+    @Test
+    void test_TESTEQUP() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTEQUP"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTEQUP FAIL AT') }.join('; ')
+        assert rc == 0, "EQU length chain to another section wrong: ${failed}"
+    }
+    @Test
+    void test_TESTEQUG() { // expect error 212
+        int rc = this.asm(basePath("rt", "mlc", "TESTEQUG"), *options, 'notiming')
+        this.printOutput()
+        assert rc == 12
+        loadFile(basePath("rt", "mlc", "TESTEQUG.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def errLines = fileData.get('ERR').readLines()
+                .findAll { !it.contains('MZ390') && !it.contains('FID=') }
+        assert expected == errLines, "TESTEQUG.ERR diagnostics differ from TESTEQUG.TF1"
+    }
+    @Test
+    void test_TESTEQUE() { // expect error 212
+        int rc = this.asm(basePath("rt", "mlc", "TESTEQUE"), *options, 'notiming')
+        this.printOutput()
+        assert rc == 12
+        loadFile(basePath("rt", "mlc", "TESTEQUE.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def errLines = fileData.get('ERR').readLines()
+                .findAll { !it.contains('MZ390') && !it.contains('FID=') }
+        assert expected == errLines, "TESTEQUE.ERR diagnostics differ from TESTEQUE.TF1"
+    }
+    @Test
+    void test_TESTLABL() {
+        int rc = this.asmlg(basePath("rt", "mlc", "TESTLABL"), *options)
+        this.printOutput()
+        String failed = (this.fileData['LOG'] ?: '').readLines().findAll { it.contains('TESTLABL FAIL AT') }.join('; ')
+        assert rc == 0, "label length attribute wrong: ${failed}"
+    }
+    @Test
     void test_ZOPCHECK() {
         var syscpyOption = "SYSCPY(${basePath('zopcheck')}+${basePath('mac')})"
         this.env = ['SNAPOUT': basePath('zopcheck', 'SNAPOUT.TXT')]

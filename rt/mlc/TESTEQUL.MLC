@@ -1,0 +1,141 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-10-07 PTL #984 Set EQU length attribute from the leftmost term
+* 2026-12-10 PTL #984 Add cases for a leftmost term in parentheses
+* 2026-12-10 PTL #984 #985 Add cases for symbols equated to labels on
+*                     LTORG, CNOP, CCW and ORG
+* 2026-12-10 PTL #984 Run with the default MAXPASS
+* Test the length attribute of EQU symbols without a length operand.
+* HLASM Language Reference, EQU instruction: the length attribute is
+* that of the leftmost (or only) term of the first operand; 1 if that
+* term is *, a self-defining term, a length attribute reference or a
+* section name.
+* Unary operators and left parentheses before the leftmost term do
+* not change which term is the leftmost one. A symbol inside a
+* literal is not the leftmost term of the expression that contains
+* the literal.
+*********************************************************************
+         MACRO
+         TEST  &SYM,&LEN
+         LA    R1,L'&SYM
+         CHI   R1,&LEN
+         BE    OK&SYSNDX
+         WTO   'TESTEQUL FAIL AT &SYM EXPECTED &LEN'
+         MVI   FAILED,C'Y'
+OK&SYSNDX DS    0H
+         MEND
+TESTEQUL SUBENTRY
+         EQUREGS
+         TEST  A1,8                symbol
+         TEST  A2,8                symbol+n
+         TEST  A3,4                explicit length operand
+         TEST  A4,8                symbol equated to a symbol
+         TEST  A5,240              absolute: symbol-symbol
+         TEST  A6,240              symbol equated to that
+         TEST  A7,6                symbol naming an instruction
+         TEST  A8,5                forward reference
+         TEST  S1,1                self-defining term
+         TEST  S2,1                self-defining term+symbol-symbol
+         TEST  S3,1                location counter reference
+         TEST  S4,1                length attribute reference
+         TEST  C1,1                symbol naming a control section
+         TEST  C2,1                control section name+n
+         TEST  D1,1                symbol naming a dummy section
+         TEST  P1,7                length resolved in a later pass
+         TEST  U1,8                unary plus before a symbol
+         TEST  U2,8                unary minus before a symbol
+         TEST  U3,8                two unary operators before a symbol
+         TEST  U4,240              unary minus before absolute symbol
+         TEST  U5,1                unary minus before length reference
+         TEST  U6,1                unary plus before a section name
+         TEST  U7,6                unary plus before instruction label
+         TEST  U9,5                unary plus before forward reference
+         TEST  U10,8               unary minus before symbol+n
+         TEST  G1,8                literals after the leftmost term
+         TEST  V1,8                (symbol)+n
+         TEST  V2,8                unary plus before (symbol+n)
+         TEST  V3,240              ((symbol-symbol)/n)-n
+         TEST  V4,1                (self-defining term+symbol)
+         TEST  V5,1                (length attribute reference)
+         TEST  K1,1                symbol equated to a LTORG label
+         TEST  K2,1                symbol equated to a CNOP label
+         TEST  K3,8                symbol equated to a CCW label
+         TEST  K4,1                symbol equated to an ORG label
+         TEST  U8,8                unary minus before a CCW label
+         CLI   FAILED,C'Y'
+         BE    ERROR
+         WTO   'TESTEQUL EQU LENGTH ATTRIBUTES OK'
+         SUBEXIT
+ERROR    WTO   'TESTEQUL ERROR IN EQU LENGTH ATTRIBUTE'
+         SUBEXIT RC=12
+FLD      DS    CL8
+TO       DS    CL80
+FROM     DS    CL240
+MACH     MVC   TO,FROM
+A1       EQU   FLD
+A2       EQU   FLD+2
+A3       EQU   FLD,4
+A4       EQU   A1
+A5       EQU   FROM-TO
+A6       EQU   A5
+A7       EQU   MACH
+A8       EQU   LATER
+S1       EQU   102
+S2       EQU   X'FF'+FLD-TO
+S3       EQU   *+10
+S4       EQU   L'FLD+FLD
+C1       EQU   TESTEQUL
+C2       EQU   TESTEQUL+4
+D1       EQU   TESTDS
+P1       EQU   P2
+P2       EQU   5,P3
+P3       EQU   P4
+P4       EQU   7
+LATER    DS    CL5
+U1       EQU   +FLD
+U2       EQU   -FLD
+U3       EQU   ++FLD
+U4       EQU   -A5
+U5       EQU   -L'FLD
+U6       EQU   +TESTEQUL
+U7       EQU   +MACH
+U9       EQU   +LATER2
+U10      EQU   -FLD+2
+G1       EQU   FLD-=A(TO)+=A(FROM)
+V1       EQU   (FLD)+2
+V2       EQU   +(FLD+1)
+V3       EQU   ((FROM-TO)/4)-1
+V4       EQU   (5+FLD)
+V5       EQU   (L'FLD)
+LATER2   DS    CL5
+LPOOL    LTORG
+         DS    CL5
+CN       CNOP  0,4
+         DS    CL5
+OG       ORG
+CW       CCW   X'02',0,X'20',5
+K1       EQU   LPOOL
+K2       EQU   CN
+K3       EQU   CW
+K4       EQU   OG
+U8       EQU   -CW
+FAILED   DC    C'N'
+TESTDS   DSECT
+         DS    CL40
+         END

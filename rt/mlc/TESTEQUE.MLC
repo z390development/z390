@@ -1,0 +1,36 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-09 PTL #984 Report an unresolved EQU length attribute
+* 2026-12-10 PTL #984 Test a length operand that is still unresolved
+*                     in the last pass
+* The length operand of Q2 is the value of Q3.
+* Q3, Q4 and Q5 are forward references.
+* With the default MAXPASS the value 7 reaches the length operand
+* of Q2 in the last pass, after Q1 was assembled.
+* The value of Q2 is the constant 5.
+* az390 must end with error 212 and return code 12.
+* TESTEQUE.TF1 holds the expected messages with the line number of Q2.
+*********************************************************************
+TESTEQUE CSECT
+Q1       EQU   Q2
+Q2       EQU   5,Q3
+Q3       EQU   Q4
+Q4       EQU   Q5
+Q5       EQU   7
+         END

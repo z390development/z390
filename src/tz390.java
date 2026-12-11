@@ -345,6 +345,8 @@ import javax.swing.JTextArea;
  * 2025-10-11 AFK #656 Change architecture level constants to an enum
  * 2025-02-15 AFK      Fix/Add javadoc comments
  * 2026-08-08 #807 Fix issues flagged by linter
+ * 2026-12-09 PTL #985 Describe op_type and max_ins_type
+ * 2026-12-10 PTL #984 Describe opt_maxsym and opt_maxpass
  *****************************************************/
 
 
@@ -482,11 +484,11 @@ public  class  tz390 {
     /** variable      */ int opt_maxline = 400000;  // issue #343 increased from 200000 to 400000
     /** variable      */ int opt_maxlog  = 1000000; // RPI 731
     /** variable      */ int opt_maxparm = 10000;
-    /** variable      */ int opt_maxpass = 2;       // RPI 920 maximum az390 passes for nested symbol refs
+    /** option MAXPASS(num): maximum number of az390 passes that resolve symbols before the last pass; az390 adds the number of LOCTR statements and the passes in tot_equ_len_pass */ int opt_maxpass = 2;       // RPI 920 maximum az390 passes for nested symbol refs #984
     /** variable      */ int opt_maxpc   = 50000;  // RPI 439 pseudo code working set
     /** variable      */ int opt_maxque  = 1000;   // RPI 731 max CMD output queue
     /** variable      */ int opt_maxrld  = 10000;
-    /** variable      */ int opt_maxsym  = 50000;
+    /** option MAXSYM(num): maximum number of symbols in one macro assembly; the number of entries in the symbol tables of az390 and mz390 */ int opt_maxsym  = 50000; // #984
     /** variable      */ int opt_mnote   = 0; // RPI 1142 (0 all, 1 az only, 2 mz only)
 
 
@@ -1325,7 +1327,7 @@ public  class  tz390 {
     /** variable      */ String[] op_type_oattribute = null; // See process_opcodes() (#485)
 
     /** variable      */ int    max_op_type_offset = 0; // Content inserted dynamically. See process_opcodes() RPI 1209G
-    /** variable      */ static final int max_ins_type = 100; // RPI 315 #631
+    /** operation types 1 to max_ins_type - 1 are machine instruction formats; type 0 is a comment line; types above max_ins_type are assembler instructions and macro operations */ static final int max_ins_type = 100; // RPI 315 #631 #985
     /** variable      */ static final int max_asm_type = 200; //         #631
     /** variable      */ static final int max_mac_type = 300; //         #631
 
@@ -1338,7 +1340,7 @@ public  class  tz390 {
     //  4.  Change pz390 op_type_offset and op_type_mask if new primary opcode
     //  5.  Change pz390 trace_psw routine to add new case formats
     //  int[]    op_type = // Static content removed, content now generated RPI 1209
-    /** variable      */ int[]    op_type = null; // See process_opcodes() RPI 1209
+    /** operation type of each operation code, indexed like op_name: 0 for a comment line, a machine instruction format if below max_ins_type, else a code for an assembler instruction or macro operation */ int[]    op_type = null; // See process_opcodes() RPI 1209 #985
     /** variable      */ int      op_code_index = -1;
                          //String[] op_code = // Static content removed, content now generated RPI 1209
     /** variable      */ String[] op_code = null; // See process_opcodes() RPI 1209
