@@ -1,0 +1,25 @@
+*
+* Regression test for #973: buffering the listing object code and
+* the object text must not change the listing. IS973P.TF1 holds the
+* expected listing lines. This covers object code padded to 16
+* characters, PRINT DATA continuation lines, a duplicated DC, a
+* literal pool entry, the CCW1 byte swap and the statement after
+* a DC large enough to replace the listing buffer.
+*
+IS973P   CSECT
+         USING *,15
+         LA    1,=F'1'
+         LA    2,=CL3'ABC'
+         DC    X'01'
+         PRINT DATA
+         DC    XL20'0102030405060708090A0B0C0D0E0F1011121314'
+         DC    3XL5'AABBCCDDEE'
+         PRINT NODATA
+         DC    XL20'0102030405060708090A0B0C0D0E0F1011121314'
+         DC    40XL1'FF'
+         CCW1  X'02',BUFFER,X'20',L'BUFFER
+BUFFER   DS    CL80
+         LTORG
+         DC    XL5000'00'
+         DC    XL3'ABCDEF'
+         END

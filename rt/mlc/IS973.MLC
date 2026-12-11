@@ -1,0 +1,11 @@
+*
+* Regression test for #973: a large DC must assemble in linear time.
+* Before the fix the listing buffer was copied once per generated
+* byte, so the duplicated DC took many minutes, and the object text
+* buffer was copied once per 16 bytes, so the single large field
+* took about three minutes.
+*
+IS973    CSECT
+         DC    2000000XL1'00'
+         DC    XL4000000'00'
+         END
