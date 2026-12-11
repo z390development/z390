@@ -408,6 +408,7 @@ import java.util.Date;
  *                         number (eg, X'1234').
  * 2026-08-24 JG+AFK    Fix issues flagged by linter
  * 2026-08-27 AFK #916  Missing break statements in case construct
+ * 2026-12-05 PTL #978 Add support to execute LOCHI, LOCGHI, LOCHHI, LOCFH, LOCFHR and STOCFH
  ********************************************************/
 
 
@@ -8178,6 +8179,13 @@ public class pz390 {
             psw_cc = get_int_log_comp_cc(reg.getInt(rf1), reg
                     .getInt(rf2+4));
             break;
+        case 0xE0: // "B9E0" "LOCFHR" R1,R2,M3 #978
+            psw_check = false;
+            ins_setup_RRFc();
+            if ((psw_cc & mf3) > 0) {
+                reg.putInt(rf1, reg.getInt(rf2));
+            }
+            break;
         case 0xE1:  // 5115 "B9E1" "POPCNT" "RRE" 14 RPI 1125
             psw_check = false;
             ins_setup_RRFc();  // dsh RPI 2202 support optional m3 in format oooom012
@@ -10615,6 +10623,20 @@ public class pz390 {
             ins_setup_rsy_shift(); // RPI 1015
             reg.putInt(rf1+4, reg.getInt(rf3+4) << (bd2_loc & 0x3f));
             break;
+        case 0xE0: //  "EBE0","LOCFH","RSYb" R1,D2(B2),M3 #978
+            psw_check = false;
+            ins_setup_rsy();
+            if ((psw_cc & mf3) > 0) {
+                reg.putInt(rf1, mem.getInt(bd2_loc));
+            }
+            break;
+        case 0xE1: //  "EBE1","STOCFH","RSYb" R1,D2(B2),M3 #978
+            psw_check = false;
+            ins_setup_rsy();
+            if ((psw_cc & mf3) > 0) {
+                mem.putInt(bd2_loc, reg.getInt(rf1));
+            }
+            break;
         case 0xE2: //  "EBE2","LOCG","RSY2 "  20 RPI 1125 Z196
             psw_check = false;
             ins_setup_rsy();
@@ -10808,6 +10830,27 @@ public class pz390 {
     private void ins_ECXX() {
         opcode2 = mem_byte[psw_loc + opcode2_offset_rie] & 0xff;
         switch (opcode2) {
+        case 0x42: // "EC42" "LOCHI" "RIEg" R1,I2,M3 #978
+            psw_check = false;
+            ins_setup_rie();
+            if ((psw_cc & mf3) > 0) {
+                reg.putInt(rf1+4, if2);
+            }
+            break;
+        case 0x46: // "EC46" "LOCGHI" "RIEg" R1,I2,M3 #978
+            psw_check = false;
+            ins_setup_rie();
+            if ((psw_cc & mf3) > 0) {
+                reg.putLong(rf1, if2);
+            }
+            break;
+        case 0x4E: // "EC4E" "LOCHHI" "RIEg" R1,I2,M3 #978
+            psw_check = false;
+            ins_setup_rie();
+            if ((psw_cc & mf3) > 0) {
+                reg.putInt(rf1, if2);
+            }
+            break;
         case 0x44: // 6580 "EC44" "BRXHG" "RIE"
             psw_check = false;
             ins_setup_rie();
