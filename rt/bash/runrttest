@@ -15,6 +15,12 @@ bash/asmlg rt/test/TESTAIN2 notiming stats bal noloadhigh
 bash/asmlg rt/test/TESTAIN3 notiming stats bal noloadhigh
 bash/asmlg rt/test/TESTASM1 notiming stats bal noloadhigh
 bash/asmlg rt/test/TESTASM2 notiming stats bal noloadhigh
+
+bash/asmlg rt/test/TESTAWU1 notiming stats bal noloadhigh
+# RPI 971 AW/AU add unnormalized - compare program WTO lines only
+grep -vE 'EZ390|ABSOLUTELY NO WARRANTY|This is free software|under certain conditions|SYSMAC\(' \
+    rt/test/TESTAWU1.LOG | tr -d '\r' | diff - <(tr -d '\r' < rt/test/TESTAWU1.TF1) || exit 1
+
 bash/asmlg rt/test/TESTCAL1 notiming stats bal noloadhigh
 bash/asmlg rt/test/TESTCAL2 notiming stats bal noloadhigh
 bash/asmlg rt/test/TESTCDE1 notiming stats bal noloadhigh
