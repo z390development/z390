@@ -1,24 +1,30 @@
 ---
 name: z390
 description: >-
-  Provides z390 assembler ecosystem context for this clone: upstream
-  repositories, code architecture (Java core, HLASM/macros/copy members),
-  assembly/linkage output (.OBJ/.PRN, .390/.LST),
-  .BAT versus bash script conventions
-  (tracing, argument case, and .BAT entry/exit structure), and the manuals
-  and optable that define instruction results and assembler behavior. This
-  clone is the z390 tree. A separate clone's path comes from the analyst.
-  Use when the user mentions z390, zCobol, cobol, zCics, cics, zVSAM, vsam,
-  NIST, nistcobol85, z390Archive, www.z390.org, www.z390.info,
-  comparing or converting z390 .BAT and bash scripts, HLASM.
+  Provides z390 assembler ecosystem context: upstream repositories, code architecture
+  (Java core, HLASM/macros/copy members), assembly/linkage output (.OBJ/.PRN,
+  .390/.LST), how DFHRESP/DFHVALUE resolve in assembler vs zCobol, .BAT
+  versus bash script conventions (tracing, argument case, and .BAT entry/exit
+  structure), the expectation that both bash and bat/PowerShell scripts are
+  provided so a machine that can run either flavour can run the product, the
+  preference that an LLM-based tool uses a deterministic script when the step
+  can be scripted, and the manuals and optable that define instruction results
+  and assembler behavior. A clone's path comes from the analyst, through z390-config. Use when the
+  user mentions z390, zCobol, cobol, zCics, cics, DFHRESP, DFHVALUE, zVSAM, vsam, NIST, NIST COBOL,
+  nistcobol85, z390Archive, www.z390.org, www.z390.info,
+  comparing or converting z390 .BAT and bash scripts, Principles
+  of Operation, HLASM, an optable, an instruction's result, complete support
+  for an instruction
+  (definition, assembly, execution, and trace), assembler character data such as a
+  character constant, X2C, the ASCII option, or CODEPAGE, or a return code.
 ---
 
 # z390 Development
 
 ## Sites
 
-- **www.z390.org** — Official z390 site.
-- **www.z390.info** — Supplementary site.
+- **www.z390.org** - Official z390 site (maintained by the user).
+- **www.z390.info** - Supplementary site created by a coworker as an addendum.
 
 ## Upstream repositories
 
@@ -28,17 +34,31 @@ description: >-
 | Archive | https://github.com/z390development/z390Archive | Historical/archived z390 material |
 | NIST COBOL 85 tests | https://github.com/z390development/nistcobol85 | Associated NIST-Cobol test suite |
 
-## This clone
+## Skill set
 
-This clone, the one that contains `.cursor/skills`, is the z390 tree. Paths in this skill are relative to that clone's root. Work here unless the analyst has named a different checkout.
+These skills are shared across the team of z390 developers. They are usable across machines and operating systems.
+
+A skill does not name an absolute path. Every path in a skill is relative.
+
+A skill does not name a specific fork.
+
+## Clones
+
+Paths in this skill are relative to the z390 checkout in use.
 
 `nistcobol85` and `z390Archive` are separate repositories. Their URLs are in the upstream table.
 
-When the task needs one of those repositories, or a different z390 checkout, and the chat does not already contain that clone's path, ask one question: where that clone is on their machine. Name the repository in the question. Do not suggest a path.
+When the task needs one of those repositories, or a z390 checkout, and the chat does not already contain that clone's path, obtain the path from z390-config. Do not ask that question in this skill. Pass the item name and the question below. The question does not suggest a path.
 
-Use only the path they give. Do not search parent directories, sibling folders, or the home directory, and do not invent a path.
+- `clone.z390`, question `Where is the z390 clone on your machine?`
+- `clone.nistcobol85`, question `Where is the nistcobol85 clone on your machine?`
+- `clone.z390Archive`, question `Where is the z390Archive clone on your machine?`
 
-After they answer, resolve names inside that clone from the path they gave. Do not treat those names as paths in this z390 clone.
+The repository is the one the task needs. A task that needs `nistcobol85` uses `clone.nistcobol85`. A task that needs `z390Archive` uses `clone.z390Archive`. A task that needs the main checkout uses `clone.z390`.
+
+Use the string z390-config returns. Do not search parent directories, sibling folders, or the home directory, and do not invent a path.
+
+After the path is known, resolve names inside that clone from that path. Do not treat those names as paths in a different clone.
 
 Suite layout and zCobol adaptations for the NIST suite are in `.cursor/skills/nist/SKILL.md`.
 
@@ -71,7 +91,13 @@ z390 SVC numbers are z390's own services. They are not z/OS SVC numbers. A progr
 
 ## Instruction and assembler definitions
 
-When an IBM manual is needed, ask where it is. The analyst provides a pointer in chat. The copy on the local machine is the one to use. An older edition may no longer be on the IBM site. The latest edition applies.
+When an IBM manual is needed and the chat does not already state where it is, obtain the location from z390-config. Do not ask that question in this skill. Pass the item name and the question below. The question does not suggest a path. Use the string z390-config returns. The copy on the local machine is the one to use. An older edition may no longer be on the IBM site. The latest edition applies.
+
+- `book.Principles of Operation`, question `Where is the Principles of Operation on your machine?`
+- `book.HLASM Language Reference`, question `Where is the HLASM Language Reference on your machine?`
+- `book.HLASM Programmer's Guide`, question `Where is the HLASM Programmer's Guide on your machine?`
+
+A manual that is not one of those three uses `book.` followed by the title, character for character, and the question `Where is the <title> on your machine?` The title in the item name is the title used for that book.
 
 The result of an executed instruction is defined by IBM's Principles of Operation (PoP, as it is usually called). When an instruction's function or definition has changed over time, the optable in force selects the architecture level and therefore the edition. `tz390` uses that optable to decide which opcode definition is active.
 
@@ -110,6 +136,22 @@ Each `optable` value and each `machine` value the assembler accepts has a case i
 
 ## Source conventions
 
+### Over-engineering
+
+A change does not add needless complexity.
+
+Do not build for a transitional state that is theoretical and not expected to surface in practice. A case the change can reach is still handled. That includes the first, the last, none, and more than one where the change has a range, a count, or an absent case.
+
+Do not give an error a separate path for each situation when one catch-all meets the request.
+
+A function, routine, or method that is too small creates a maze instead of structure. Do not split logic that way.
+
+Do not clone a function, routine, or method to vary its behaviour when extending the existing logic with a parameter produces the same effect.
+
+Do not extend a function, routine, or method with so many parameters that the logic becomes convoluted and hard to fathom.
+
+Those last two restrictions overlap. When it is doubtful which form is the clear one, ask the analyst. Do not choose.
+
 ### Terminology
 
 Emulator, emulation, and any other `emul*` word were set aside a few years ago. The words to use are execution and execution engine. `ez390` is the execution part of z390. It is not an `emul*` word. The replacement through the existing code and manuals has not been finished. An `emul*` word on a line a change does not touch stays until that line is edited.
@@ -125,6 +167,8 @@ Java, macros, copy members, assembler, and COBOL record a change in a maintenanc
 ### Java comments
 
 `src/checkstyle.xml` configures the linter. A comment that is not Javadoc must not begin with `/**`. The linter classifies that opening as Javadoc. A maintenance banner is a block comment, not Javadoc.
+
+A change to Java code keeps the Javadoc in sync with that code. A changed Javadoc comment matches the actual code it documents.
 
 ### Diagnostics
 
@@ -174,6 +218,12 @@ Some components are optional, so that a non-release build can skip them. The zip
 The distribution is meant to be usable without the repository: its contents must be sufficient to rebuild the complete product. `src` is pure source. It is always part of a distribution, and it cannot be recreated from anything else. This completeness goal is not fully achieved yet.
 
 ## Script conventions (`.BAT` and bash)
+
+Most scripts in the z390 environment are available as both bash and bat/PowerShell. They serve end users and developers. Either group runs z390 on a machine that supports at least one of the two.
+
+A development tool, whether LLM-based or not, makes the same assumption. z390 provides scripts for both flavours. When neither flavour can run, the tool fails. The user decides how to resolve that situation.
+
+For an LLM-based tool, a deterministic script is preferred when the step can be scripted. The model does only the work that cannot reasonably be scripted.
 
 `.BAT` scripts and bash scripts follow different argument conventions. Those differences belong to each class of script.
 
@@ -236,6 +286,8 @@ Groovy scripts that define the full automated regression test suite live under:
 
 `z390test/src/test/groovy/org/z390/test`
 
+(On Windows the same path uses backslashes: `z390test\src\test\groovy\org\z390\test`.)
+
 The bat and bash test collections duplicate the groovy suite.
 
 Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and emulator with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the emulator opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
@@ -278,9 +330,9 @@ During testing, an RT script that uses an absolute address in the `8000` base ru
 
 It is customary (but not required) to annotate RT scripts with references to the source `.MLC` file. These annotations come in three basic variants:
 
-- `@ nnn` (`at`-space-nr) — refers to a source line in the MLC file
-- `@nnn tnnn` (`at`-nr `t`-nr) — the number of instructions traced to reach this location, followed by the trace-length of the next block in instructions
-- `mlc@nnn @nnn tnnn` — combines the two forms above
+- `@ nnn` (`at`-space-nr) - refers to a source line in the MLC file
+- `@nnn tnnn` (`at`-nr `t`-nr) - the number of instructions traced to reach this location, followed by the trace-length of the next block in instructions
+- `mlc@nnn @nnn tnnn` - combines the two forms above
 
 An **EX** or **EXRL** instruction generates 2 trace lines and counts as 2 instructions during tracing.
 
@@ -295,8 +347,8 @@ The step log is `.ERR`. The execution log is `.LOG`. A compare of either file is
 
 ### Listings and problem location
 
-- **`.PRN`** — reports offsets within each CSECT or RSECT.
-- **`.LST`** — reports the layout of all CSECTs/RSECTs in the final load module.
+- **`.PRN`** - reports offsets within each CSECT or RSECT.
+- **`.LST`** - reports the layout of all CSECTs/RSECTs in the final load module.
 
 To pinpoint a problem location:
 
@@ -326,7 +378,7 @@ How `DFHRESP(...)` and `DFHVALUE(...)` resolve depends on the language path:
 
 - Missing DFHRESP in maclib listings is expected for assembler. To change or add a response code for assembler programs, update the tables in `az390.java` (and keep TESTCIC1 / related tests in sync). For COBOL, update the zCobol DFHRESP tables instead.
 
-## Repo layout (this clone's root)
+## Repo layout (z390 checkout root)
 
 Top-level folders beyond `src/` (Java core):
 
@@ -355,13 +407,13 @@ Top-level folders beyond `src/` (Java core):
 | `sort/` | Code for testing our zSort utility |
 | `structuredmacros/` | Material related to structured macro programming |
 | `tests/` | Some basic test programs |
-| `vsam1/` | zVSAM support — current operational version |
-| `vsam2/` | zVSAM support — early stage of design and development |
+| `vsam1/` | zVSAM support - current operational version |
+| `vsam2/` | zVSAM support - early stage of design and development |
 | `vse/` | Macros, test, and demo cases for VSE-compatible programs (the bulk is MVS-compatible) |
 | `z390test/` | Automated testing materials. Groovy regression scripts: `src/test/groovy/org/z390/test` |
 | `zcobol/` | All the non-Java zCobol materials (macros, test cases, etc.) |
 | `zopcheck/` | Opcode-table check run at the end of the instruction regression |
-| `zpar/` | Code for use with tracing — see `zpar_doc.txt` for details |
+| `zpar/` | Code for use with tracing - see `zpar_doc.txt` for details |
 
 ## Documentation
 

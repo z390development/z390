@@ -5,6 +5,9 @@
 # VSCode workspace settings
 .vscode/
 
+# z390-config skill store (per-machine clone paths and book paths)
+.cursor/skills/z390-config/z390-config.json
+
 # doc working areas
 docenv/
 site/
