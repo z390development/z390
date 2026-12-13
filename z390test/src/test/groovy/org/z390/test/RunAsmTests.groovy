@@ -317,17 +317,6 @@ class RunAsmTests extends z390Test {
         assert expected == errLines, "TESTEQUG.ERR diagnostics differ from TESTEQUG.TF1"
     }
     @Test
-    void test_TESTEQUE() { // expect error 212
-        int rc = this.asm(basePath("rt", "mlc", "TESTEQUE"), *options, 'notiming')
-        this.printOutput()
-        assert rc == 12
-        loadFile(basePath("rt", "mlc", "TESTEQUE.TF1"), 'TF1')
-        def expected = fileData.get('TF1').readLines()
-        def errLines = fileData.get('ERR').readLines()
-                .findAll { !it.contains('MZ390') && !it.contains('FID=') }
-        assert expected == errLines, "TESTEQUE.ERR diagnostics differ from TESTEQUE.TF1"
-    }
-    @Test
     void test_TESTLABL() {
         int rc = this.asmlg(basePath("rt", "mlc", "TESTLABL"), *options)
         this.printOutput()

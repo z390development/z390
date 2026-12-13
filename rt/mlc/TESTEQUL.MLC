@@ -21,6 +21,8 @@
 * 2026-12-10 PTL #984 #985 Add cases for symbols equated to labels on
 *                     LTORG, CNOP, CCW and ORG
 * 2026-12-10 PTL #984 Run with the default MAXPASS
+* 2026-12-13 PTL #984 Define the symbol in the length operand of P2
+*                     before P2, as HLASM requires
 * Test the length attribute of EQU symbols without a length operand.
 * HLASM Language Reference, EQU instruction: the length attribute is
 * that of the leftmost (or only) term of the first operand; 1 if that
@@ -104,9 +106,8 @@ C1       EQU   TESTEQUL
 C2       EQU   TESTEQUL+4
 D1       EQU   TESTDS
 P1       EQU   P2
-P2       EQU   5,P3
-P3       EQU   P4
 P4       EQU   7
+P2       EQU   5,P4
 LATER    DS    CL5
 U1       EQU   +FLD
 U2       EQU   -FLD
