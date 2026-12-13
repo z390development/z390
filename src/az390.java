@@ -644,9 +644,8 @@ public  class  az390 implements Runnable {
     /** variable      */ int[] esd_base = null; // RPI 301
     /** variable      */ int[] esd_loc  = null; // RPI 778 current loc within section
     /** number of LOCTR statements found in the first pass; added to MAXPASS in the pass limit of resolve_symbols */ int tot_loc_stmt = 0;  // RPI 920 // #984
-    /** number of passes that resolve_symbols does not count against MAXPASS: each is one of the two passes that follow a pass in which resolve_equ_len_chains changed a length attribute */ int tot_equ_len_pass = 0; // #984
-    /** number of passes still to add to tot_equ_len_pass: set to 2 by resolve_equ_len_chains when it changes a length attribute, and reduced by 1 at the end of each pass */ int equ_len_pass_due = 0; // #984
-    /** number of times resolve_equ_len_chains has set equ_len_pass_due; not more than the number of symbols that end a chain of leftmost terms */ int tot_equ_len_grant = 0; // #984
+    /** number of passes that resolve_symbols adds to MAXPASS: resolve_equ_len_chains adds 2 each time it changes a length attribute as described there */ int tot_equ_len_pass = 0; // #984
+    /** number of times resolve_equ_len_chains has added 2 to tot_equ_len_pass; not more than the number of symbols that end a chain of leftmost terms */ int tot_equ_len_grant = 0; // #984
     /*
      ********************************************************
      * using global data
@@ -1766,10 +1765,10 @@ public  class  az390 implements Runnable {
      * from a leftmost term (sym_equ_len_sid &gt; 0) to sym_len of the      // #984
      * symbol that ends its chain of leftmost terms, or to 1 if the chain   // #984
      * loops, and request another pass if any sym_len changes; then         // #984
-     * add 1 to tot_equ_len_pass if equ_len_pass_due is not 0, and set      // #984
-     * equ_len_pass_due to 2 if a sym_len changed, other than from 0 to 1,  // #984
-     * in a chain that ends at a symbol without a length operand and       // #984
-     * tot_equ_len_grant is below the number of symbols that end a chain   // #984
+     * add 2 to tot_equ_len_pass if a sym_len changed, other than from     // #984
+     * 0 to 1, in a chain that ends at a symbol without a length operand   // #984
+     * and tot_equ_len_grant is below the number of symbols that end a     // #984
+     * chain                                                                // #984
      */                                                                     // #984
     private void resolve_equ_len_chains() { // #984
         for (int sid = 1; sid <= tot_sym; sid++) { // sid = symbol id of each symbol in turn // #984
@@ -1810,13 +1809,9 @@ public  class  az390 implements Runnable {
                 sect_change_error(); // request another pass // #984
             } // #984
         } // #984
-        if (equ_len_pass_due > 0) { // #984
-            equ_len_pass_due--; // #984
-            tot_equ_len_pass++; // #984
-        } // #984
         if (len_change && tot_equ_len_grant < tot_end) { // #984
             tot_equ_len_grant++; // #984
-            equ_len_pass_due = 2; // #984
+            tot_equ_len_pass += 2; // #984
         } // #984
     } // #984
 
