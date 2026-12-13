@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+# Run the bash flavour of one skill's regression cases.
+
+if [ $# -ne 1 ] || [ ! -d "$1" ]; then
+  printf '%s\n' 'z390-checks: usage: run.sh <checks-directory>' >&2
+  exit 8
+fi
+
+checks=$(cd "$1" && pwd)
+skill=$(cd "$checks/.." && pwd)
+script=
+for candidate in "$skill"/scripts/*.sh; do
+  if [ -f "$candidate" ]; then
+    if [ -n "$script" ]; then
+      printf '%s\n' 'z390-checks: more than one bash script' >&2
+      exit 8
+    fi
+    script=$candidate
+  fi
+done
+if [ -z "$script" ]; then
+  printf '%s\n' 'z390-checks: no bash script' >&2
+  exit 8
+fi
+base=$(basename "$script" .sh)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fails=0
+seen=0
+
+section_line() {
+  local want=$1 line found=0
+  found=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "$found" -eq 1 ]; then
+      printf '%s\n' "$line"
+      return 0
+    fi
+    if [ "$line" = "--- $want ---" ]; then
+      found=1
+    fi
+  done < "$checks/fixtures.txt"
+  return 1
+}
+
+reset_case() {
+  name=
+  args=
+  exit_code=
+  stdout_exact=
+  stdout_set=0
+  stdout_contains=
+  stderr_contains=
+  stderr_prefix=
+  start=
+  stdin_name=
+  start_file=
+  stdin_file=
+  file_contains=
+  body_name=
+  file_result=
+  result_file=
+  flavour=
+  readonly_file=0
+  gh_exit=
+  gh_stdout=
+  gh_stderr=
+  gh_set=0
+  bad_field=
+}
+
+run_case() {
+  seen=$((seen + 1))
+  if [ -n "$bad_field" ]; then
+    printf 'FAIL %s unknown field %s\n' "$name" "$bad_field" >&2
+    fails=$((fails + 1))
+    return
+  fi
+  if [ "$flavour" = "powershell" ]; then
+    printf 'SKIP %s\n' "$name"
+    return
+  fi
+  if [ -z "$exit_code" ]; then
+    printf 'FAIL %s missing exit\n' "$name" >&2
+    fails=$((fails + 1))
+    return
+  fi
+
+  dest="$work/${name}.json"
+  rm -f "$dest"
+  if [ -n "$start" ]; then
+    section_line "$start" >"$dest" || {
+      printf 'FAIL %s missing section %s\n' "$name" "$start" >&2
+      fails=$((fails + 1))
+      return
+    }
+  elif [ -n "$start_file" ]; then
+    cp "$checks/files/$start_file" "$dest"
+  fi
+  if [ "$readonly_file" -eq 1 ] && [ -f "$dest" ]; then
+    chmod a-w "$dest"
+  fi
+  saved="$work/${name}.before"
+  if [ -f "$dest" ]; then
+    cp "$dest" "$saved"
+  fi
+
+  stubdir=
+  if [ "$gh_set" -eq 1 ]; then
+    stubdir="$work/gh-$name"
+    mkdir -p "$stubdir"
+    cat > "$stubdir/gh" << EOF
+#!/bin/sh
+printf '%s\n' '$gh_stdout'
+printf '%s\n' '$gh_stderr' >&2
+exit $gh_exit
+EOF
+    chmod +x "$stubdir/gh"
+    PATH="$stubdir:$PATH"
+    export PATH
+  fi
+
+  arg_array=()
+  if [ -n "$args" ]; then
+    # Arguments in these cases do not contain spaces.
+    read -r -a arg_array <<< "$args"
+  fi
+  cmd=("$script" "${arg_array[@]}")
+  if [ -n "$body_name" ]; then
+    body_path="$work/${name}.body"
+    section_line "$body_name" >"$body_path" || {
+      printf 'FAIL %s missing section %s\n' "$name" "$body_name" >&2
+      fails=$((fails + 1))
+      return
+    }
+    cmd+=(--body-file "$body_path")
+  fi
+  if [ "$base" = "z390-config" ]; then
+    cmd+=(--file "$dest")
+  fi
+  out="$work/${name}.out"
+  err="$work/${name}.err"
+  feed=
+  if [ -n "$stdin_name" ]; then
+    feed="$work/${name}.stdin"
+    section_line "$stdin_name" >"$feed" || {
+      printf 'FAIL %s missing section %s\n' "$name" "$stdin_name" >&2
+      fails=$((fails + 1))
+      return
+    }
+  elif [ -n "$stdin_file" ]; then
+    feed="$checks/files/$stdin_file"
+  fi
+  if [ -n "$feed" ]; then
+    "${cmd[@]}" < "$feed" >"$out" 2>"$err"
+  else
+    "${cmd[@]}" >"$out" 2>"$err"
+  fi
+  rc=$?
+  if [ -n "$stubdir" ]; then
+    PATH=${PATH#${stubdir}:}
+    export PATH
+  fi
+  if [ "$readonly_file" -eq 1 ] && [ -f "$dest" ]; then
+    chmod u+w "$dest"
+  fi
+
+  mismatch=
+  if [ "$rc" -ne "$exit_code" ]; then
+    mismatch="exit $rc expected $exit_code"
+  fi
+  actual_out=$(cat "$out")
+  actual_err=$(cat "$err")
+  if [ "$stdout_set" -eq 1 ] && [ "$actual_out" != "$stdout_exact" ]; then
+    mismatch="$mismatch stdout [$actual_out]"
+  fi
+  if [ -n "$stdout_contains" ]; then
+    case "$actual_out" in
+      *"$stdout_contains"*) ;;
+      *) mismatch="$mismatch stdout-contains" ;;
+    esac
+  fi
+  if [ -n "$stderr_contains" ]; then
+    case "$actual_err" in
+      *"$stderr_contains"*) ;;
+      *) mismatch="$mismatch stderr [$actual_err]" ;;
+    esac
+  fi
+  if [ -n "$stderr_prefix" ]; then
+    case "$actual_err" in
+      "$stderr_prefix"*) ;;
+      *) mismatch="$mismatch stderr-prefix [$actual_err]" ;;
+    esac
+  fi
+  if [ "$file_result" = "unchanged" ]; then
+    if [ ! -f "$dest" ] || [ ! -f "$saved" ] || ! cmp -s "$saved" "$dest"; then
+      mismatch="$mismatch file-changed"
+    fi
+  elif [ "$file_result" = "absent" ]; then
+    if [ -e "$dest" ]; then
+      mismatch="$mismatch file-created"
+    fi
+  elif [ "$file_result" = "hello" ]; then
+    hello_text=$(cat "$dest" 2>/dev/null || true)
+    needle='"hello"'
+    case "$hello_text" in
+      *"$needle"*) ;;
+      *) mismatch="$mismatch value" ;;
+    esac
+  elif [ "$file_result" = "saved" ]; then
+    if [ -z "$result_file" ] || [ ! -f "$dest" ] || ! cmp -s "$checks/files/$result_file" "$dest"; then
+      mismatch="$mismatch saved"
+    fi
+  elif [ -n "$file_result" ]; then
+    mismatch="$mismatch file-result"
+  fi
+  if [ -n "$file_contains" ]; then
+    store_text=$(cat "$dest" 2>/dev/null || true)
+    case "$store_text" in
+      *"$file_contains"*) ;;
+      *) mismatch="$mismatch file-contains" ;;
+    esac
+  fi
+
+  if [ -n "$mismatch" ]; then
+    printf 'FAIL %s %s\n' "$name" "$mismatch" >&2
+    fails=$((fails + 1))
+  else
+    printf 'PASS %s\n' "$name"
+  fi
+}
+
+reset_case
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    ''|'#'*)
+      if [ -n "$name" ]; then
+        run_case
+      fi
+      reset_case
+      continue
+      ;;
+  esac
+  key=${line%%:*}
+  val=${line#*:}
+  val=${val# }
+  case "$key" in
+    name) name=$val ;;
+    args) args=$val ;;
+    exit) exit_code=$val ;;
+    stdout) stdout_exact=$val; stdout_set=1 ;;
+    stdout-contains) stdout_contains=$val ;;
+    stderr-contains) stderr_contains=$val ;;
+    stderr-prefix) stderr_prefix=$val ;;
+    start) start=$val ;;
+    stdin) stdin_name=$val ;;
+    start-file) start_file=$val ;;
+    stdin-file) stdin_file=$val ;;
+    file-contains) file_contains=$val ;;
+    body) body_name=$val ;;
+    file) file_result=$val ;;
+    result) result_file=$val ;;
+    flavour) flavour=$val ;;
+    readonly) [ "$val" = "yes" ] && readonly_file=1 ;;
+    gh-exit) gh_exit=$val; gh_set=1 ;;
+    gh-stdout) gh_stdout=$val; gh_set=1 ;;
+    gh-stderr) gh_stderr=$val; gh_set=1 ;;
+    *)
+      bad_field=$key
+      ;;
+  esac
+done < "$checks/cases.txt"
+if [ -n "$name" ]; then
+  run_case
+fi
+
+if [ "$seen" -eq 0 ]; then
+  printf '%s\n' 'z390-checks: no cases' >&2
+  exit 8
+fi
+if [ "$fails" -ne 0 ]; then
+  exit 8
+fi
+exit 0

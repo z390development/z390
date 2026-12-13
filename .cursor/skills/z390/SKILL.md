@@ -42,6 +42,10 @@ A skill does not name an absolute path. Every path in a skill is relative.
 
 A skill does not name a specific fork.
 
+A skill does not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception.
+
+A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel.
+
 ## Clones
 
 Paths in this skill are relative to the z390 checkout in use.
@@ -294,7 +298,23 @@ Groovy scripts that define the full automated regression test suite live under:
 
 The bat and bash test collections duplicate the groovy suite.
 
-The regression test requirement applies to the z390 codebase. It does not extend to an LLM-based tool.
+The regression test requirement applies to the z390 codebase. Scripts associated with an LLM-based tool have their own regression suite. It is separate from the groovy suite under `z390test/` and from the bat and bash collections that duplicate that suite.
+
+The suite is implemented alongside the scripts. One runner pair serves every such script: `.cursor/skills/checks/run.sh` and `.cursor/skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner.
+
+`cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The list is not JSON. A case has the argument list, an optional stdin fixture, an optional starting file, the expected exit code, the expected stdout, the expected stderr text, and the required file result: unchanged, not created, or matching a saved result.
+
+`fixtures.txt` holds the plain-text fixtures that can share one file. A line `--- NAME ---` starts a section. The next line is the fixture. That line is ASCII, and the LF that ends it is the fixture's line end. `start:` and `stdin:` name a section in that file. `file-contains:` requires the store text to contain that string. `body:` names a section in that file. The runner writes that line to a temporary file and appends `--body-file` and that path after the case arguments.
+
+Seven fixtures in this collection stay separate files under `files/`, each with a `*.binary.*` name. `.gitattributes` marks that name `-text`. `start-file:` and `stdin-file:` name one of those files. They stay separate because a text file with a line marker would change their bytes. `set-crlf` holds a CR that is part of the input, and a text file would drop it. `set-high` ends in LF after byte `0xE9`, and a text checkout would insert a CR before that LF. `high-byte` has byte `0x80` and no line end, so a line marker would add one. `set-bom` and `bom` start with a BOM. `set-control` and `control` contain byte `0x01`.
+
+`cases.txt` and `fixtures.txt` stay text, with LF, because the bash runner reads them as lines.
+
+The runner starts the flavour it can start. When both bash and PowerShell can start, it runs both. When neither can start, it fails. It uses a temporary directory. A z390-config case uses `--file` and does not read or write `z390-config.json`. An expected exit of 8 is a pass when the case expects 8. The runner exits 0 only when every case matches.
+
+A case that needs a stand-in, such as `gh`, names that stand-in. The runner supplies a stub with a fixed stdout, stderr, and exit code. The stub belongs to the runner, not to the case file.
+
+A case may name one flavour. When it does, only that flavour runs it. The other flavour skips it. A case with no flavour runs on every flavour the runner starts.
 
 Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and execution engine with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the execution engine opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
 

@@ -1,0 +1,76 @@
+name: repo
+args: --repo onlyone
+exit: 8
+stderr-contains: z390-findings-manager:
+
+name: gh-list
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: []
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: gh-fail
+args: --repo owner/repo --pr 1
+exit: 8
+stdout:
+stderr-contains: exit 3
+gh-exit: 3
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: create
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: https://example/issuecomment-9
+body: note
+gh-exit: 0
+gh-stdout: https://example/issuecomment-9
+gh-stderr: warn-from-gh
+
+name: edit
+args: --repo owner/repo --comment-id 9
+exit: 0
+stdout: https://example/issuecomment-9
+body: note
+gh-exit: 0
+gh-stdout: https://example/issuecomment-9
+gh-stderr: warn-from-gh
+
+name: create-empty
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment URL
+body: note
+gh-exit: 0
+gh-stdout:
+gh-stderr: warn-from-gh
+
+name: list-empty
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment list
+gh-exit: 0
+gh-stdout:
+gh-stderr: warn-from-gh
+
+name: no-repo
+args: --pr 1
+exit: 8
+stderr-contains: --repo is required
+
+name: bad-id
+args: --repo owner/repo --comment-id abc --body-file nowhere
+exit: 8
+stderr-contains: comment id
+
+name: no-body
+args: --repo owner/repo --pr 1 --body-file nowhere
+exit: 8
+stderr-contains: body file cannot be read
+
+name: bad-mode
+args: --repo owner/repo --pr 1 --comment-id 9
+exit: 8
+stderr-contains: unusable arguments

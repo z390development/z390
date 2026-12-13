@@ -1,0 +1,188 @@
+name: absent
+args: get --item a
+exit: 0
+stdout: {"status":"absent"}
+file: absent
+
+name: dup-item
+args: get --item a
+exit: 8
+stderr-contains: invalid JSON
+start: dup-item
+file: unchanged
+
+name: dup-field
+args: get --item a
+exit: 8
+stderr-contains: invalid JSON
+start: dup-field
+file: unchanged
+
+name: high-byte
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start-file: high-byte.start.binary.dat
+
+name: bom
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start-file: bom.start.binary.dat
+file: unchanged
+
+name: uesc
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+start: uesc
+
+name: quote
+args: get --item a
+exit: 0
+stdout-contains: say \"hi\"
+start: quote
+
+name: control
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+start-file: control.start.binary.dat
+
+name: set-high
+args: set --item a --default no
+exit: 8
+stdin-file: set-high.stdin.binary.dat
+file: absent
+
+name: literal-u
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"\\u00e9","default":false}
+start: literal-u
+
+name: set-crlf
+args: set --item a --default no
+exit: 0
+stdin-file: set-crlf.stdin.binary.dat
+file: hello
+
+name: set-control
+args: set --item a --default no
+exit: 8
+stderr-contains: unsupported input
+stdin-file: set-control.stdin.binary.dat
+file: absent
+
+name: u0041
+args: get --item a
+exit: 0
+stdout-contains: "value":"A"
+start: u0041
+
+name: backspace
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start: backspace
+
+name: set-bom
+args: set --item a --default no
+exit: 8
+stderr-contains: unsupported input
+stdout:
+stdin-file: set-bom.stdin.binary.dat
+file: absent
+
+name: readonly
+args: set --item a --default no
+exit: 8
+stderr-prefix: z390-config:
+start: readonly-start
+stdin: readonly-stdin
+flavour: powershell
+readonly: yes
+
+name: get-default
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"v","default":true}
+start: get-default
+
+name: get-empty
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"","default":false}
+start: get-empty
+
+name: set-default-yes
+args: set --item a --default yes
+exit: 0
+stdin: set-default-yes
+file-contains: "default": true
+
+name: set-empty
+args: set --item a --default no
+exit: 0
+stdin: set-empty
+file-contains: "value": ""
+
+name: set-replace
+args: set --item a --default no
+exit: 0
+start: set-replace-start
+stdin: set-replace
+file-contains: "value": "new"
+
+name: item-case
+args: get --item a
+exit: 0
+stdout: {"status":"absent"}
+start: item-case
+
+name: no-value
+args: get --item a
+exit: 8
+stderr-contains: has no value
+start: no-value
+file: unchanged
+
+name: bad-default
+args: get --item a
+exit: 8
+stderr-contains: not a boolean
+start: bad-default
+file: unchanged
+
+name: no-op
+args: --item a
+exit: 8
+stderr-contains: unusable arguments
+
+name: ps-case
+args: GET --ITEM a
+exit: 0
+stdout: {"status":"absent"}
+flavour: powershell
+
+name: bash-case
+args: GET --ITEM a
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash
+
+name: ps-tron
+args: tron get --item a
+exit: 0
+stdout: {"status":"absent"}
+stderr-contains: z390-config: trace
+flavour: powershell
+
+name: bash-tron
+args: tron get --item a
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash

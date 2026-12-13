@@ -1,6 +1,9 @@
 *                  text=auto
 **/*.sh            text eol=lf
 **/bash/**         text eol=lf
+# Skill case catalogs and plain-text fixtures are LF so the bash runner does not keep a CR
+.cursor/skills/**/checks/cases.txt text eol=lf
+.cursor/skills/**/checks/fixtures.txt text eol=lf
 cics/seq/SEQ*.TXT -text eol=crlf
 z390test/gradlew   text eol=lf
 *.png filter=lfs  -text        diff=lfs merge=lfs

@@ -49,7 +49,7 @@ Read the files the specification or the plan names before changing them. If the 
 
 If a commanded step fails, stop and report the result. Do not finish that step by another route.
 
-Do not commit, push, or open a pull request unless the chat asks for that.
+Do not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception. Do not open a pull request unless the chat asks for that.
 
 Do not drop or weaken a test to make a run pass.
 

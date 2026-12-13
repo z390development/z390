@@ -129,7 +129,7 @@ read_set_line() {
     fi
   fi
   for n in "${acc[@]}"; do
-    printf -v ch '\\%03o' "$n"
+    printf -v ch '%b' "$(printf '\\%03o' "$n")"
     value+="$ch"
   done
 }
