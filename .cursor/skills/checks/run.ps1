@@ -15,10 +15,8 @@ if ($args.Count -ne 1 -or -not (Test-Path -LiteralPath $args[0] -PathType Contai
 $checks = (Resolve-Path -LiteralPath $args[0]).Path
 $skill = Split-Path -Parent $checks
 $scriptDir = Join-Path $skill 'scripts'
-$scripts = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File)
-if ($scripts.Count -ne 1) { Fail-Run 'expected one PowerShell script' }
-$scriptPath = $scripts[0].FullName
-$base = [IO.Path]::GetFileNameWithoutExtension($scriptPath)
+$script:Scripts = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File)
+if ($script:Scripts.Count -eq 0) { Fail-Run 'no PowerShell script' }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('z390-checks-' + [guid]::NewGuid().ToString('n'))
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -98,7 +96,7 @@ try {
             continue
         }
         $name = $map['name']
-        $known = @('name','args','exit','stdout','stdout-contains','stderr-contains','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr')
+        $known = @('name','args','exit','stdout','stdout-contains','stderr-contains','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','script','diff-file')
         $unknown = @($map.Keys | Where-Object { $known -notcontains $_ })
         if ($unknown.Count -gt 0) {
             [Console]::Error.WriteLine("FAIL $name unknown field $($unknown -join ',')")
@@ -114,6 +112,25 @@ try {
             $failed++
             continue
         }
+        $chosen = $null
+        if ($map.ContainsKey('script')) {
+            $want = $map['script']
+            $hits = @($script:Scripts | Where-Object { $_.BaseName -ceq $want })
+            if ($hits.Count -eq 1) { $chosen = $hits[0] }
+            if ($null -eq $chosen) {
+                [Console]::Error.WriteLine("FAIL $name script not found")
+                $failed++
+                continue
+            }
+        } elseif ($script:Scripts.Count -eq 1) {
+            $chosen = $script:Scripts[0]
+        } else {
+            [Console]::Error.WriteLine("FAIL $name script is required")
+            $failed++
+            continue
+        }
+        $scriptPath = $chosen.FullName
+        $base = $chosen.BaseName
 
         $dest = Join-Path $work "$name.json"
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
@@ -164,6 +181,9 @@ try {
             $argList += @('--body-file', $bodyPath)
         }
         if ($base -eq 'z390-config') { $argList += @('--file', $dest) }
+        if ($map.ContainsKey('diff-file')) {
+            $argList += @('--diff-file', (Join-Path $checks (Join-Path 'files' $map['diff-file'])))
+        }
         $outFile = Join-Path $work "$name.out"
         $errFile = Join-Path $work "$name.err"
         $startInfo = @{
@@ -190,6 +210,9 @@ try {
         }
         if ($feed) {
             $startInfo['RedirectStandardInput'] = $feed
+        }
+        if ($map.ContainsKey('diff-file')) {
+            $startInfo['WorkingDirectory'] = $checks
         }
         $proc = Start-Process @startInfo
         $rc = $proc.ExitCode

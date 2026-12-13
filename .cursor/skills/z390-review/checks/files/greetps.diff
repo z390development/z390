@@ -1,0 +1,6 @@
+diff --git a/files/tool.ps1 b/files/tool.ps1
+--- a/files/tool.ps1
++++ b/files/tool.ps1
+@@ -2,1 +2,1 @@
+-    Write-Output hello
++    Write-Output hi

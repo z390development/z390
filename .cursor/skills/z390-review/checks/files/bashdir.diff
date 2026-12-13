@@ -1,0 +1,6 @@
+diff --git a/files/bash/bldtool b/files/bash/bldtool
+--- a/files/bash/bldtool
++++ b/files/bash/bldtool
+@@ -2,1 +2,1 @@
+-    echo stop
++    echo go

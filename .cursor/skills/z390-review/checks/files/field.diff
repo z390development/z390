@@ -1,0 +1,10 @@
+diff --git a/files/Field.java b/files/Field.java
+--- a/files/Field.java
++++ b/files/Field.java
+@@ -1,5 +1,6 @@
+ class Field {
++    int extra; /*added*/
+     void run() {
+         return;
+     }
+ }

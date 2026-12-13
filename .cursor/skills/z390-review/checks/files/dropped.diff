@@ -1,0 +1,20 @@
+diff --git a/files/note.md b/files/note.md
+--- a/files/note.md
++++ b/files/note.md
+@@ -0,0 +1,1 @@
++hello markdown
+diff --git a/files/cases.txt b/files/cases.txt
+--- a/files/cases.txt
++++ b/files/cases.txt
+@@ -0,0 +1,1 @@
++name: x
+diff --git a/files/fixtures.txt b/files/fixtures.txt
+--- a/files/fixtures.txt
++++ b/files/fixtures.txt
+@@ -0,0 +1,1 @@
++fixture
+diff --git a/files/skip.binary.dat b/files/skip.binary.dat
+--- a/files/skip.binary.dat
++++ b/files/skip.binary.dat
+@@ -0,0 +1,1 @@
++data

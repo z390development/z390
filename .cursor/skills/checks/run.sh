@@ -8,21 +8,16 @@ fi
 
 checks=$(cd "$1" && pwd)
 skill=$(cd "$checks/.." && pwd)
-script=
+scripts=()
 for candidate in "$skill"/scripts/*.sh; do
   if [ -f "$candidate" ]; then
-    if [ -n "$script" ]; then
-      printf '%s\n' 'z390-checks: more than one bash script' >&2
-      exit 8
-    fi
-    script=$candidate
+    scripts+=("$candidate")
   fi
 done
-if [ -z "$script" ]; then
+if [ "${#scripts[@]}" -eq 0 ]; then
   printf '%s\n' 'z390-checks: no bash script' >&2
   exit 8
 fi
-base=$(basename "$script" .sh)
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -68,6 +63,8 @@ reset_case() {
   gh_stderr=
   gh_set=0
   bad_field=
+  script_name=
+  diff_file=
 }
 
 run_case() {
@@ -86,6 +83,26 @@ run_case() {
     fails=$((fails + 1))
     return
   fi
+  script=
+  if [ -n "$script_name" ]; then
+    for candidate in "${scripts[@]}"; do
+      if [ "$(basename "$candidate" .sh)" = "$script_name" ]; then
+        script=$candidate
+      fi
+    done
+    if [ -z "$script" ]; then
+      printf 'FAIL %s script not found\n' "$name" >&2
+      fails=$((fails + 1))
+      return
+    fi
+  elif [ "${#scripts[@]}" -eq 1 ]; then
+    script=${scripts[0]}
+  else
+    printf 'FAIL %s script is required\n' "$name" >&2
+    fails=$((fails + 1))
+    return
+  fi
+  base=$(basename "$script" .sh)
 
   dest="$work/${name}.json"
   rm -f "$dest"
@@ -139,6 +156,9 @@ EOF
   if [ "$base" = "z390-config" ]; then
     cmd+=(--file "$dest")
   fi
+  if [ -n "$diff_file" ]; then
+    cmd+=(--diff-file "$checks/files/$diff_file")
+  fi
   out="$work/${name}.out"
   err="$work/${name}.err"
   feed=
@@ -152,7 +172,13 @@ EOF
   elif [ -n "$stdin_file" ]; then
     feed="$checks/files/$stdin_file"
   fi
-  if [ -n "$feed" ]; then
+  if [ -n "$diff_file" ]; then
+    if [ -n "$feed" ]; then
+      ( cd "$checks" && "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
+    else
+      ( cd "$checks" && "${cmd[@]}" ) >"$out" 2>"$err"
+    fi
+  elif [ -n "$feed" ]; then
     "${cmd[@]}" < "$feed" >"$out" 2>"$err"
   else
     "${cmd[@]}" >"$out" 2>"$err"
@@ -266,6 +292,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     gh-exit) gh_exit=$val; gh_set=1 ;;
     gh-stdout) gh_stdout=$val; gh_set=1 ;;
     gh-stderr) gh_stderr=$val; gh_set=1 ;;
+    script) script_name=$val ;;
+    diff-file) diff_file=$val ;;
     *)
       bad_field=$key
       ;;

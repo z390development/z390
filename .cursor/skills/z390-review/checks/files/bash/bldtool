@@ -1,0 +1,3 @@
+tool() {
+    echo go
+}

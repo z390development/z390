@@ -8,7 +8,7 @@ A skill does not run `git add`, `git commit`, `git stash`, or `git push`. There 
 
 A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel. `runchecks.sh` and `runchecks.ps1` are the exception that runs the skill checks one after another.
 
-A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `skills/checks/run.sh` and `skills/checks/run.ps1` stay the runner pair.
+A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. When the skill has more than one script, the case names it with `script:`. `skills/checks/run.sh` and `skills/checks/run.ps1` stay the runner pair.
 
 These cases are not the groovy suite under `z390test/`, not the bat and bash collections that duplicate that suite, and not the `.RT` facility.
 

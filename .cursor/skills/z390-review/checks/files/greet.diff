@@ -1,0 +1,6 @@
+diff --git a/files/tool.sh b/files/tool.sh
+--- a/files/tool.sh
++++ b/files/tool.sh
+@@ -2,1 +2,1 @@
+-    echo hello
++    echo hi

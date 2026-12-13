@@ -1,9 +1,11 @@
 name: repo
+script: z390-findings-manager
 args: --repo onlyone
 exit: 8
 stderr-contains: z390-findings-manager:
 
 name: gh-list
+script: z390-findings-manager
 args: --repo owner/repo --pr 1
 exit: 0
 stdout: []
@@ -12,6 +14,7 @@ gh-stdout: []
 gh-stderr: warn-from-gh
 
 name: gh-fail
+script: z390-findings-manager
 args: --repo owner/repo --pr 1
 exit: 8
 stdout:
@@ -21,6 +24,7 @@ gh-stdout: []
 gh-stderr: warn-from-gh
 
 name: create
+script: z390-findings-manager
 args: --repo owner/repo --pr 1
 exit: 0
 stdout: https://example/issuecomment-9
@@ -30,6 +34,7 @@ gh-stdout: https://example/issuecomment-9
 gh-stderr: warn-from-gh
 
 name: edit
+script: z390-findings-manager
 args: --repo owner/repo --comment-id 9
 exit: 0
 stdout: https://example/issuecomment-9
@@ -39,6 +44,7 @@ gh-stdout: https://example/issuecomment-9
 gh-stderr: warn-from-gh
 
 name: create-empty
+script: z390-findings-manager
 args: --repo owner/repo --pr 1
 exit: 8
 stderr-contains: no comment URL
@@ -48,6 +54,7 @@ gh-stdout:
 gh-stderr: warn-from-gh
 
 name: list-empty
+script: z390-findings-manager
 args: --repo owner/repo --pr 1
 exit: 8
 stderr-contains: no comment list
@@ -56,21 +63,103 @@ gh-stdout:
 gh-stderr: warn-from-gh
 
 name: no-repo
+script: z390-findings-manager
 args: --pr 1
 exit: 8
 stderr-contains: --repo is required
 
 name: bad-id
+script: z390-findings-manager
 args: --repo owner/repo --comment-id abc --body-file nowhere
 exit: 8
 stderr-contains: comment id
 
 name: no-body
+script: z390-findings-manager
 args: --repo owner/repo --pr 1 --body-file nowhere
 exit: 8
 stderr-contains: body file cannot be read
 
 name: bad-mode
+script: z390-findings-manager
 args: --repo owner/repo --pr 1 --comment-id 9
 exit: 8
 stderr-contains: unusable arguments
+
+name: java-method
+script: z390-diff-prep
+diff-file: method.diff
+exit: 0
+stdout-contains: kind: method
+
+name: java-method-body
+script: z390-diff-prep
+diff-file: method.diff
+exit: 0
+stdout-contains: int add(int a, int b)
+
+name: bash-function
+script: z390-diff-prep
+diff-file: greet.diff
+exit: 0
+stdout-contains: greet()
+
+name: powershell-function
+script: z390-diff-prep
+diff-file: greetps.diff
+exit: 0
+stdout-contains: function Greet
+
+name: assembler-hunk
+script: z390-diff-prep
+diff-file: sample.diff
+exit: 0
+stdout-contains: LA 1,1
+
+name: outside-hunk
+script: z390-diff-prep
+diff-file: field.diff
+exit: 0
+stdout-contains: /*added*/
+
+name: no-brace
+script: z390-diff-prep
+diff-file: bare.diff
+exit: 0
+stdout-contains: name: bare
+
+name: bash-dir
+script: z390-diff-prep
+diff-file: bashdir.diff
+exit: 0
+stdout-contains: tool()
+
+name: extless-hunk
+script: z390-diff-prep
+diff-file: extless.diff
+exit: 0
+stdout-contains: echo go
+
+name: dropped
+script: z390-diff-prep
+diff-file: dropped.diff
+exit: 0
+stdout:
+
+name: empty-diff
+script: z390-diff-prep
+diff-file: empty.diff
+exit: 0
+stdout:
+
+name: bad-args
+script: z390-diff-prep
+args: --nope
+exit: 8
+stderr-contains: z390-diff-prep:
+
+name: missing-diff
+script: z390-diff-prep
+args: --diff-file z390-diff-prep-no-such-file
+exit: 8
+stderr-contains: z390-diff-prep:

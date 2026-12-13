@@ -1,0 +1,6 @@
+diff --git a/files/bare.sh b/files/bare.sh
+--- /dev/null
++++ b/files/bare.sh
+@@ -0,0 +1,2 @@
++bare()
++echo hi

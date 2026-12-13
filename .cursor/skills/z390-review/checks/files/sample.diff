@@ -1,0 +1,7 @@
+diff --git a/files/sample.mlc b/files/sample.mlc
+--- a/files/sample.mlc
++++ b/files/sample.mlc
+@@ -1,2 +1,3 @@
+ START
++LA 1,1
+ END

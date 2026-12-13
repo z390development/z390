@@ -1,0 +1,6 @@
+diff --git a/files/Widget.java b/files/Widget.java
+--- a/files/Widget.java
++++ b/files/Widget.java
+@@ -3,1 +3,1 @@
+-        return a + b;
++        return a + b + 1;
