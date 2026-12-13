@@ -480,7 +480,7 @@ public  class  az390 implements Runnable {
     /** variable      */ boolean mz390_abort = false;
     /** variable      */ boolean az390_recursive_abort = false; // RPI 935
     /** variable      */ int mz390_rc = 0; // RPI 415 passed from mz390 if option asm
-    /** variable      */ int cur_pass = 1;
+    /** number of the current pass: 1 for the pass that loads the source, then increased by 1 by resolve_symbols for each pass that resolves symbols and for the last pass, which generates the object code */ int cur_pass = 1; // #984
     /** variable      */ Date cur_date = new Date();
     /** variable      */ long tod_start = cur_date.getTime();
     /** variable      */ long tod_end = 0;
@@ -736,7 +736,7 @@ public  class  az390 implements Runnable {
     /** variable      */ int[]    sym_attrp       = null; // equ 4th program attribute 4 ebcdic char stored as int
     /** variable      */ String[] sym_attra       = null; // equ 5th assember attribute int RPI 415
     /** variable      */ int[]    sym_esd         = null;
-    /** variable      */ int[]    sym_loc         = null;
+    /** value of each symbol, indexed by symbol id: the location counter value of a label or section name, or the value of an EQU symbol */ int[]    sym_loc         = null; // #984
     /** variable      */ int[]    sym_max_loc     = null;
     /** length attribute of each symbol, indexed by symbol id; for a section name, the length generated so far in the section, set by update_sect and cleared by update_sects */ int[]    sym_len         = null; // #984
     /** for an EQU symbol without a length operand, the symbol id of the leftmost term it takes its length attribute from, as set in exp_equ_len_sid or by resolve_equ_len_chains from sym_equ_len_name; -1 for an EQU symbol with a length operand; else 0; not above 0 in lookahead mode; indexed by symbol id */ int[] sym_equ_len_sid = null; // #984
