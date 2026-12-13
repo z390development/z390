@@ -34,6 +34,68 @@ to download the appropriate version for your system.
 You can find a quick reference for some frequently used git commands
 the bottom of this document.
 
+### Install gh
+
+gh is the GitHub command-line tool. It is not strictly required.
+Many LLMs use it to work with GitHub.
+If you plan to use AI to inspect or modify z390 code, install gh.
+
+Install instructions for every system are at <https://cli.github.com/>.
+The steps below are the ones the GitHub CLI project recommends.
+
+On Windows, WinGet is the usual method:
+
+```
+winget install --id GitHub.cli --source winget
+```
+
+The installer changes PATH. Open a new terminal window before you run gh.
+You can also download the Windows installer from <https://cli.github.com/>.
+
+On macOS, Homebrew is the usual method:
+
+```
+brew install gh
+```
+
+On Debian, Ubuntu, and WSL, install from the signed package repository
+published by the GitHub CLI project:
+
+```bash
+(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
+    && sudo mkdir -p -m 755 /etc/apt/keyrings \
+    && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+    && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    && sudo apt update \
+    && sudo apt install gh -y
+```
+
+That command is the one published for Debian and Ubuntu.
+The current commands, and the commands for other Linux distributions,
+are at <https://github.com/cli/cli/blob/trunk/docs/install_linux.md>.
+
+After gh is installed, sign in with a GitHub account.
+This step is the same on every system:
+
+```
+gh auth login
+```
+
+Choose GitHub.com, HTTPS, and login with a web browser.
+The command prints a one-time code and opens a browser page. Paste the code there.
+When it asks whether to authenticate Git with your GitHub credentials, answer yes,
+so that git push and git pull use the same login.
+
+Check that the install and the login worked:
+
+```
+gh --version
+gh auth status
+```
+
 ### Install lfs
 
 LFS is a git feature for Large File Support. z390 uses lfs for storing
