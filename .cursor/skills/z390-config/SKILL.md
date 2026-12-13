@@ -68,9 +68,11 @@ The scripts are `scripts/z390-config.sh` and `scripts/z390-config.ps1`, in the d
 On a failure to start, or a non-zero exit, report the diagnosis and stop. Do not read or write the JSON by another means.
 
 - `get --item NAME` prints one JSON object on stdout: `{"status":"absent"}` or `{"status":"stored","value":"...","default":true}` or `{"status":"stored","value":"...","default":false}`. Exit 0. A stored non-default value is shown in the question. It is returned to the caller only after the analyst answers.
-- `set --item NAME --default yes|no` reads one line from stdin as the value, without the line-end marker, and writes that one item. Exit 0. When the file is absent, `set` creates the empty store `{"items":{}}`, then writes that one item as if the file were already there.
+- `set --item NAME --default yes|no` reads one line from stdin as the value, without the line-end marker, and writes that one item. A CRLF marker includes the CR, so that CR is not stored. Exit 0. When the file is absent, `set` creates the empty store `{"items":{}}`, then writes that one item as if the file were already there. The line is checked before that file is created.
 - `--file PATH` selects a different JSON file. A normal call omits it. The file is then `z390-config.json` beside the skill.
 
 Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. Item names stay case-sensitive in both. `tron` and `troff` are PowerShell trace switches. Bash does not implement them.
+
+`get` and `set` follow the one-byte rule in the z390 skill and are stricter than `bash/checktextfiles`. A BOM, a byte at or above `0x80`, a `\u` escape at or above 128, or a disallowed control byte is unsupported. The script names the error on stderr, prefixed with `z390-config:`, exits 8, and does not write. The rejected input is not stored.
 
 Invalid JSON, a `default` that is not a boolean, or an item with no value is an error. The script names the error on stderr, prefixed with `z390-config:`, exits 8, and does not write.

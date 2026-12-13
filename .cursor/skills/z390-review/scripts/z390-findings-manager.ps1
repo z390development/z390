@@ -5,27 +5,21 @@
 $ErrorActionPreference = 'Continue'
 
 function Fail-Run {
-    param([string]$Message, [int]$Code = 1)
+    param([string]$Message, [int]$Code = 8)
     [Console]::Error.WriteLine("z390-findings-manager: $Message")
     exit $Code
 }
 
 function Invoke-Gh {
     param([string[]]$GhArgs)
+    $outFile = [System.IO.Path]::GetTempFileName()
+    $errFile = [System.IO.Path]::GetTempFileName()
     try {
-        $merged = & gh @GhArgs 2>&1
-        $code = $LASTEXITCODE
+        $proc = Start-Process -FilePath 'gh' -ArgumentList $GhArgs -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        $code = $proc.ExitCode
         if ($null -eq $code) { $code = 1 }
-        $lines = @()
-        foreach ($item in @($merged)) {
-            if ($item -is [System.Management.Automation.ErrorRecord]) {
-                if ($item.TargetObject) { $lines += [string]$item.TargetObject }
-                elseif ($item.Exception.Message) { $lines += [string]$item.Exception.Message }
-            } elseif ($null -ne $item) {
-                $lines += [string]$item
-            }
-        }
-        $text = ($lines -join "`n")
+        $stdout = [System.IO.File]::ReadAllText($outFile)
+        $stderr = [System.IO.File]::ReadAllText($errFile)
         if ($code -ne 0) {
             $shown = @()
             foreach ($arg in $GhArgs) {
@@ -33,12 +27,15 @@ function Invoke-Gh {
                 if ($display -match '\s') { $shown += "'$display'" } else { $shown += $display }
             }
             [Console]::Error.WriteLine("z390-findings-manager: gh failed (exit ${code}): gh $($shown -join ' ')")
-            if ($text) { [Console]::Error.WriteLine($text.TrimEnd("`r", "`n")) }
-            exit $code
+            if ($stdout) { [Console]::Error.WriteLine($stdout.TrimEnd("`r", "`n")) }
+            if ($stderr) { [Console]::Error.WriteLine($stderr.TrimEnd("`r", "`n")) }
+            exit 8
         }
-        return $text
+        return $stdout.TrimEnd("`r", "`n")
     } catch {
         Fail-Run "gh failed to start: $($_.Exception.Message)"
+    } finally {
+        Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
     }
 }
 

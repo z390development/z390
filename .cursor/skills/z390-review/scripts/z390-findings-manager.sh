@@ -5,7 +5,7 @@
 
 fail() {
   printf '%s\n' "z390-findings-manager: $*" >&2
-  exit 1
+  exit 8
 }
 
 run_gh() {
@@ -20,7 +20,7 @@ run_gh() {
     cat "$out_file" >&2
     cat "$err_file" >&2
     rm -f "$out_file" "$err_file"
-    exit "$rc"
+    exit 8
   fi
   GH_OUT=$(cat "$out_file")
   rm -f "$out_file" "$err_file"

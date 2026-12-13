@@ -2,6 +2,7 @@
 # Read or write one item in z390-config.json.
 
 set -e
+export LC_ALL=C
 
 fail() {
   printf '%s\n' "z390-config: $*" >&2
@@ -83,6 +84,55 @@ tok=
 item_names=()
 item_values=()
 item_defaults=()
+
+unsupported() {
+  if [ -n "${1-}" ]; then
+    fail "unsupported input in $1"
+  fi
+  fail "unsupported input"
+}
+
+byte_ok() {
+  local code=$1
+  if [ "$code" -ge 32 ] && [ "$code" -lt 128 ]; then
+    return 0
+  fi
+  case "$code" in
+    9|10|11|12|13|17|25) return 0 ;;
+  esac
+  return 1
+}
+
+scan_od_bytes() {
+  local target=$1 where=$2 b
+  for b in $(od -An -tu1 -v "$target"); do
+    byte_ok "$b" || unsupported "$where"
+  done
+}
+
+read_set_line() {
+  local nums n ch last
+  local -a acc=()
+  nums=$(od -An -tu1 -v)
+  value=
+  for n in $nums; do
+    if [ "$n" -eq 10 ]; then
+      break
+    fi
+    byte_ok "$n" || unsupported ""
+    acc+=("$n")
+  done
+  if [ "${#acc[@]}" -gt 0 ]; then
+    last=$((${#acc[@]} - 1))
+    if [ "${acc[$last]}" -eq 13 ]; then
+      unset "acc[$last]"
+    fi
+  fi
+  for n in "${acc[@]}"; do
+    printf -v ch '\\%03o' "$n"
+    value+="$ch"
+  done
+}
 
 json_escape() {
   local s=$1 i n c code out
@@ -169,7 +219,7 @@ parse_string() {
           '"') tok+='"' ;;
           '\') tok+='\' ;;
           '/') tok+='/' ;;
-          'b') tok+=$'\b' ;;
+          'b') unsupported "$file_path" ;;
           'f') tok+=$'\f' ;;
           'n') tok+=$'\n' ;;
           'r') tok+=$'\r' ;;
@@ -182,13 +232,9 @@ parse_string() {
             esac
             json_i=$((json_i + 4))
             code=$((16#$hex))
-            if [ "$code" -lt 256 ]; then
-              oct=$(printf '%03o' "$code")
-              printf -v decoded "\\${oct}"
-            else
-              printf -v hex4 '%04x' "$code"
-              printf -v decoded "\\u${hex4}"
-            fi
+            byte_ok "$code" || unsupported "$file_path"
+            oct=$(printf '%03o' "$code")
+            printf -v decoded "\\${oct}"
             tok+="$decoded"
             ;;
           *) fail "invalid JSON in $file_path" ;;
@@ -196,7 +242,7 @@ parse_string() {
         ;;
       *)
         code=$(printf '%d' "'$c")
-        [ "$code" -ge 32 ] || fail "invalid JSON in $file_path"
+        byte_ok "$code" || unsupported "$file_path"
         tok+=$c
         ;;
     esac
@@ -379,10 +425,8 @@ load_store() {
   if [ ! -r "$file_path" ]; then
     fail "cannot read $file_path"
   fi
+  scan_od_bytes "$file_path" "$file_path"
   json=$(<"$file_path")
-  if [ "${json:0:1}" = $'\ufeff' ]; then
-    json=${json:1}
-  fi
   json_n=${#json}
   json_i=0
   if [ "$json_n" -eq 0 ]; then
@@ -435,6 +479,11 @@ emit_stored() {
   printf '%s\n' "{\"status\":\"stored\",\"value\":\"$esc\",\"default\":$2}"
 }
 
+value=
+if [ "$op" = "set" ]; then
+  read_set_line
+fi
+
 if [ "$op" = "set" ] && [ ! -e "$file_path" ]; then
   printf '%s\n' '{"items":{}}' >"$file_path" || fail "cannot create $file_path"
 fi
@@ -450,8 +499,6 @@ if [ "$op" = "get" ]; then
   exit 0
 fi
 
-value=
-IFS= read -r value || true
 idx=$(name_index "$item")
 if [ "$idx" = "-1" ]; then
   item_names+=("$item")

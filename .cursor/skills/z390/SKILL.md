@@ -272,6 +272,10 @@ A bash runner is executable, as the other runners in its directory are.
 
 A plain-text file ends with a line-end marker (CR, LF, or CRLF). `bash/checktextfiles` reports a text file that does not. Which files are text is decided by `.gitattributes`.
 
+A z390 source is BOM-less UTF-8, and each character is one byte, except a file whose name marks it EBCDIC. That requirement extends to the inputs and outputs of z390-config `get` and `set`. z390-config rejects a BOM and a character that is not a single byte before the value is stored.
+
+A plain-text file must not contain a byte below `0x20` other than CR, LF, HT, VT, FF, DC1, and EM. `bash/checktextfiles` reports a disallowed control byte or a missing final line ending. `bat/BLDJAR.BAT` runs `bat/CheckTextFiles.PS1` for that check during the build. Those scripts do not report a BOM or a byte at or above `0x80`. This change does not close that gap in those scripts.
+
 ### EBCDIC files
 
 An EBCDIC-encoded file must have that encoding expressed in its file name, as `EBCDIC` in capitals. `RRV1.EBCDIC.TF1` is an example.
@@ -290,7 +294,9 @@ Groovy scripts that define the full automated regression test suite live under:
 
 The bat and bash test collections duplicate the groovy suite.
 
-Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and emulator with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the emulator opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
+The regression test requirement applies to the z390 codebase. It does not extend to an LLM-based tool.
+
+Gradle starts the suite in `z390test/`. That is the test JVM's directory. `callZ390` runs the assembler, linker, and execution engine with `project_root` as their directory. Locally `project_root` is the parent of `z390test/`. On the GitHub Action `Z390_PROJECT_ROOT` points at the unpacked distribution. A path the test opens comes from `basePath()`, which makes it absolute from `project_root`. A relative path the assembler or the execution engine opens is resolved from `project_root`. A path that names a machine, or that treats `z390test/` as the assembler's directory, does not belong in a test.
 
 ## zCobol compile
 

@@ -124,6 +124,158 @@ $names = New-Object System.Collections.Generic.List[string]
 $values = New-Object System.Collections.Generic.List[string]
 $defaults = New-Object System.Collections.Generic.List[bool]
 
+function Test-AllowedByte {
+    param([int]$Code)
+    if ($Code -ge 32 -and $Code -lt 128) { return $true }
+    switch ($Code) {
+        9 { return $true }
+        10 { return $true }
+        11 { return $true }
+        12 { return $true }
+        13 { return $true }
+        17 { return $true }
+        25 { return $true }
+        default { return $false }
+    }
+}
+
+function Assert-RawBytes {
+    param([byte[]]$Bytes, [string]$Where)
+    if ($null -eq $Bytes) { return }
+    foreach ($b in $Bytes) {
+        if (-not (Test-AllowedByte ([int]$b))) {
+            if ($Where) { Fail-Run "unsupported input in $Where" }
+            Fail-Run 'unsupported input'
+        }
+    }
+}
+
+function Assert-JsonText {
+    param([string]$Text, [string]$Path)
+    $script:jt = $Text
+    $script:jn = $Text.Length
+    $script:ji = 0
+    $script:jp = $Path
+
+    function JPeek {
+        if ($script:ji -ge $script:jn) { return [char]0 }
+        return $script:jt[$script:ji]
+    }
+    function JSkip {
+        while ($script:ji -lt $script:jn) {
+            $c = $script:jt[$script:ji]
+            if ($c -eq ' ' -or $c -eq "`t" -or $c -eq "`n" -or $c -eq "`r") {
+                $script:ji++
+            } else {
+                break
+            }
+        }
+    }
+    function JReadString {
+        $sb = New-Object System.Text.StringBuilder
+        $script:ji++
+        while ($script:ji -lt $script:jn) {
+            $c = $script:jt[$script:ji]
+            if ($c -eq '"') {
+                $script:ji++
+                return $sb.ToString()
+            }
+            if ($c -eq '\') {
+                $script:ji++
+                if ($script:ji -ge $script:jn) { Fail-Run "invalid JSON in $script:jp" }
+                $e = $script:jt[$script:ji]
+                if ($e -eq 'u') {
+                    if (($script:ji + 4) -ge $script:jn) { Fail-Run "invalid JSON in $script:jp" }
+                    $hex = $script:jt.Substring($script:ji + 1, 4)
+                    if ($hex -notmatch '^[0-9A-Fa-f]{4}$') { Fail-Run "invalid JSON in $script:jp" }
+                    $code = [Convert]::ToInt32($hex, 16)
+                    if (-not (Test-AllowedByte $code)) { Fail-Run "unsupported input in $script:jp" }
+                    [void]$sb.Append([char]$code)
+                    $script:ji += 5
+                    continue
+                }
+                $script:ji++
+                if ($e -eq '"') { [void]$sb.Append('"'); continue }
+                if ($e -eq '\') { [void]$sb.Append('\'); continue }
+                if ($e -eq '/') { [void]$sb.Append('/'); continue }
+                if ($e -eq 'b') { Fail-Run "unsupported input in $script:jp" }
+                if ($e -eq 'f') { [void]$sb.Append([char]12); continue }
+                if ($e -eq 'n') { [void]$sb.Append([char]10); continue }
+                if ($e -eq 'r') { [void]$sb.Append([char]13); continue }
+                if ($e -eq 't') { [void]$sb.Append([char]9); continue }
+                Fail-Run "invalid JSON in $script:jp"
+            }
+            if (-not (Test-AllowedByte ([int]$c))) { Fail-Run "unsupported input in $script:jp" }
+            [void]$sb.Append($c)
+            $script:ji++
+        }
+        Fail-Run "invalid JSON in $script:jp"
+    }
+    function JParseBool {
+        $rest = $script:jt.Substring($script:ji)
+        if ($rest.StartsWith('true')) { $script:ji += 4; return }
+        if ($rest.StartsWith('false')) { $script:ji += 5; return }
+        Fail-Run "invalid JSON in $script:jp"
+    }
+    function JParseObject([string]$Kind) {
+        $script:ji++
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+        JSkip
+        if ((JPeek) -eq '}') { $script:ji++; return }
+        while ($true) {
+            JSkip
+            if ((JPeek) -ne '"') { Fail-Run "invalid JSON in $script:jp" }
+            $key = JReadString
+            if (-not $seen.Add($key)) {
+                if ($Kind -eq 'items') {
+                    Fail-Run "invalid JSON in ${script:jp}: duplicate item $key"
+                } elseif ($Kind -eq 'root' -and $key -eq 'items') {
+                    Fail-Run "invalid JSON in ${script:jp}: duplicate items"
+                } else {
+                    Fail-Run "invalid JSON in $script:jp"
+                }
+            }
+            JSkip
+            if ((JPeek) -ne ':') { Fail-Run "invalid JSON in $script:jp" }
+            $script:ji++
+            $child = 'other'
+            if ($Kind -eq 'root' -and $key -eq 'items') { $child = 'items' }
+            JParseValue $child
+            JSkip
+            $c = JPeek
+            if ($c -eq ',') { $script:ji++; continue }
+            if ($c -eq '}') { $script:ji++; break }
+            Fail-Run "invalid JSON in $script:jp"
+        }
+    }
+    function JParseValue([string]$Kind) {
+        JSkip
+        $c = JPeek
+        if ($c -eq '{') { JParseObject $Kind; return }
+        if ($c -eq '"') { [void](JReadString); return }
+        if ($c -eq 't' -or $c -eq 'f') { JParseBool; return }
+        Fail-Run "invalid JSON in $script:jp"
+    }
+
+    JSkip
+    if ((JPeek) -ne '{') { Fail-Run "invalid JSON in $script:jp" }
+    JParseObject 'root'
+    JSkip
+    if ($script:ji -lt $script:jn) { Fail-Run "invalid JSON in $script:jp" }
+}
+
+function Read-StdinLineBytes {
+    $stream = [Console]::OpenStandardInput()
+    $list = New-Object System.Collections.Generic.List[byte]
+    while ($true) {
+        $b = $stream.ReadByte()
+        if ($b -lt 0) { break }
+        if ($b -eq 10) { break }
+        $list.Add([byte]$b)
+    }
+    return ,$list.ToArray()
+}
+
 function Import-Store {
     param([string]$Path)
     $script:names.Clear()
@@ -135,12 +287,12 @@ function Import-Store {
     }
     $itemInfo = Get-Item -LiteralPath $Path -ErrorAction Stop
     if ($itemInfo.PSIsContainer) { Fail-Run "not a file: $Path" }
-    $utf8 = New-Object System.Text.UTF8Encoding $false
-    $raw = [System.IO.File]::ReadAllText($Path, $utf8)
-    if ($raw.Length -gt 0 -and [int]$raw[0] -eq 0xFEFF) {
-        $raw = $raw.Substring(1)
-    }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    Assert-RawBytes $bytes $Path
+    if ($bytes.Length -eq 0) { Fail-Run "invalid JSON in $Path" }
+    $raw = [System.Text.Encoding]::ASCII.GetString($bytes)
     if ($raw.Trim().Length -eq 0) { Fail-Run "invalid JSON in $Path" }
+    Assert-JsonText $raw $Path
     Add-Type -AssemblyName System.Web.Extensions
     $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
     try {
@@ -229,8 +381,13 @@ function Write-Store {
     [System.IO.File]::WriteAllText($tmp, $text, $utf8)
     try {
         [System.IO.File]::Copy($tmp, $Path, $true)
-    } finally {
+    } catch {
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        Fail-Run "cannot replace $Path"
+    } finally {
+        if (Test-Path -LiteralPath $tmp) {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -242,6 +399,23 @@ function Find-Index {
         }
     }
     return -1
+}
+
+$lineValue = ''
+if ($op -eq 'set') {
+    Trace-Run "set item=$item default=$defaultWord"
+    $rawLine = Read-StdinLineBytes
+    Assert-RawBytes $rawLine ''
+    if ($rawLine.Length -gt 0 -and $rawLine[$rawLine.Length - 1] -eq 13) {
+        if ($rawLine.Length -eq 1) {
+            $rawLine = New-Object byte[] 0
+        } else {
+            $trimmed = New-Object byte[] ($rawLine.Length - 1)
+            [System.Array]::Copy($rawLine, $trimmed, $trimmed.Length)
+            $rawLine = $trimmed
+        }
+    }
+    $lineValue = [System.Text.Encoding]::ASCII.GetString($rawLine)
 }
 
 if ($op -eq 'set' -and -not (Test-Path -LiteralPath $filePath)) {
@@ -268,9 +442,6 @@ if ($op -eq 'get') {
     exit 0
 }
 
-Trace-Run "set item=$item default=$defaultWord"
-$lineValue = [Console]::In.ReadLine()
-if ($null -eq $lineValue) { $lineValue = '' }
 $idx = Find-Index $item
 if ($idx -lt 0) {
     $names.Add($item)
