@@ -295,6 +295,7 @@ function Import-Store {
     Assert-JsonText $raw $Path
     Add-Type -AssemblyName System.Web.Extensions
     $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $serializer.MaxJsonLength = [int]::MaxValue
     try {
         $parsed = $serializer.DeserializeObject($raw)
     } catch {

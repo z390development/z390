@@ -24,17 +24,23 @@ $failed = 0
 $seen = 0
 
 function New-GhExe {
-    param([string]$Dir, [string]$OutText, [string]$ErrText, [int]$Code)
-    $src = @"
+    param([string]$Dir)
+    $src = @'
 using System;
+using System.IO;
+using System.Reflection;
 class FakeGh {
-  static int Main() {
-    Console.Out.WriteLine("$OutText");
-    Console.Error.WriteLine("$ErrText");
-    return $Code;
-  }
+    static int Main() {
+        string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        Console.Out.Write(File.ReadAllText(Path.Combine(dir, "out")));
+        Console.Error.Write(File.ReadAllText(Path.Combine(dir, "err")));
+        string codeText = File.ReadAllText(Path.Combine(dir, "code")).Trim();
+        int code;
+        if (!int.TryParse(codeText, out code)) return 1;
+        return code;
+    }
 }
-"@
+'@
     $provider = New-Object Microsoft.CSharp.CSharpCodeProvider
     $params = New-Object System.CodeDom.Compiler.CompilerParameters
     $params.GenerateExecutable = $true
@@ -43,6 +49,105 @@ class FakeGh {
     $result = $provider.CompileAssemblyFromSource($params, $src)
     if ($result.Errors.HasErrors) {
         Fail-Run 'gh stub did not compile'
+    }
+}
+
+function ConvertTo-WindowsArg {
+    param([string]$Text)
+    if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
+    if ($Text -notmatch '[\s"]') { return $Text }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append('"')
+    $pending = 0
+    foreach ($ch in $Text.ToCharArray()) {
+        if ($ch -eq '\') {
+            $pending++
+            continue
+        }
+        if ($ch -eq '"') {
+            [void]$sb.Append(('\' * (($pending * 2) + 1)))
+            [void]$sb.Append('"')
+            $pending = 0
+            continue
+        }
+        if ($pending -gt 0) {
+            [void]$sb.Append(('\' * $pending))
+            $pending = 0
+        }
+        [void]$sb.Append($ch)
+    }
+    if ($pending -gt 0) { [void]$sb.Append(('\' * ($pending * 2))) }
+    [void]$sb.Append('"')
+    return $sb.ToString()
+}
+
+function Test-PathLeaves {
+    param([string]$Root, [string]$Relative)
+    if ([string]::IsNullOrEmpty($Relative)) { return $true }
+    foreach ($seg in ($Relative -split '[\\/]')) {
+        if ($seg -eq '..') { return $true }
+    }
+    if ([IO.Path]::IsPathRooted($Relative)) { return $true }
+    $rootFull = [IO.Path]::GetFullPath($Root)
+    $full = [IO.Path]::GetFullPath((Join-Path $Root $Relative))
+    $prefix = $rootFull.TrimEnd('\') + '\'
+    if ($full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    if ($full.TrimEnd('\') -eq $rootFull.TrimEnd('\')) { return $false }
+    return $true
+}
+
+function Start-Checked {
+    param(
+        [string]$ScriptPath,
+        [string[]]$ArgList,
+        [string]$OutFile,
+        [string]$ErrFile,
+        [string]$Feed,
+        [string]$WorkDir,
+        [string]$ChildPath
+    )
+    $ps = Get-Command -Name powershell.exe -CommandType Application | Select-Object -First 1
+    if ($null -eq $ps) { Fail-Run 'powershell.exe not found' }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $ps.Source
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    if ($Feed) { $psi.RedirectStandardInput = $true }
+    if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
+    $parts = New-Object System.Collections.Generic.List[string]
+    [void]$parts.Add('-NoProfile')
+    [void]$parts.Add('-File')
+    [void]$parts.Add((ConvertTo-WindowsArg $ScriptPath))
+    foreach ($a in $ArgList) { [void]$parts.Add((ConvertTo-WindowsArg $a)) }
+    $psi.Arguments = ($parts -join ' ')
+    if ($ChildPath) {
+        $psi.EnvironmentVariables['Path'] = $ChildPath
+    }
+    $oldInput = $null
+    if ($Feed) {
+        $oldInput = [Console]::InputEncoding
+        [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+    }
+    try {
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        if ($Feed) {
+            $bytes = [IO.File]::ReadAllBytes($Feed)
+            $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+            $proc.StandardInput.Close()
+        }
+        [void]$proc.WaitForExit()
+        $utf8 = New-Object System.Text.UTF8Encoding $false
+        [IO.File]::WriteAllText($OutFile, $outTask.Result, $utf8)
+        [IO.File]::WriteAllText($ErrFile, $errTask.Result, $utf8)
+        return $proc.ExitCode
+    } finally {
+        if ($null -ne $oldInput) { [Console]::InputEncoding = $oldInput }
     }
 }
 
@@ -63,7 +168,11 @@ function Read-Cases {
         $key = $line.Substring(0, $idx)
         $val = $line.Substring($idx + 1)
         if ($val.StartsWith(' ')) { $val = $val.Substring(1) }
-        $map[$key] = $val
+        if (($key -eq 'file-contains' -or $key -eq 'file-lacks') -and $map.ContainsKey($key)) {
+            $map[$key] = @($map[$key]) + $val
+        } else {
+            $map[$key] = $val
+        }
     }
     if ($map.Count -gt 0) { $cases += ,$map }
     return ,$cases
@@ -107,6 +216,9 @@ function Write-PathSections {
             $id = $null
             $name = $line.Substring(11)
             if ($name.Contains('/')) {
+                if (Test-PathLeaves $Root $name) {
+                    Fail-Run "path leaves the work directory: $name"
+                }
                 $id = $name
                 $dest = Join-Path $Root ($name -replace '/','\')
                 $parent = Split-Path -Parent $dest
@@ -138,7 +250,7 @@ try {
             continue
         }
         $name = $map['name']
-        $known = @('name','args','exit','stdout','stdout-contains','stderr-contains','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','script','diff-file')
+        $known = @('name','args','exit','stdout','stdout-contains','stderr-contains','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','file-lacks','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','script','diff-file')
         $unknown = @($map.Keys | Where-Object { $known -notcontains $_ })
         if ($unknown.Count -gt 0) {
             [Console]::Error.WriteLine("FAIL $name unknown field $($unknown -join ',')")
@@ -173,6 +285,16 @@ try {
         }
         $scriptPath = $chosen.FullName
         $base = $chosen.BaseName
+        $filesRoot = Join-Path $checks 'files'
+        $leaves = (Test-PathLeaves $work $name)
+        if ($map.ContainsKey('start-file') -and (Test-PathLeaves $filesRoot $map['start-file'])) { $leaves = $true }
+        if ($map.ContainsKey('stdin-file') -and (Test-PathLeaves $filesRoot $map['stdin-file'])) { $leaves = $true }
+        if ($map.ContainsKey('result') -and (Test-PathLeaves $filesRoot $map['result'])) { $leaves = $true }
+        if ($leaves) {
+            [Console]::Error.WriteLine("FAIL $name path leaves the work directory")
+            $failed++
+            continue
+        }
 
         $dest = Join-Path $work "$name.json"
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
@@ -195,16 +317,21 @@ try {
         $before = $null
         if (Test-Path -LiteralPath $dest) { $before = [IO.File]::ReadAllBytes($dest) }
 
-        $oldPath = $env:PATH
-        if ($map.ContainsKey('gh-exit')) {
+        $stubDir = $null
+        $ghSet = $map.ContainsKey('gh-exit') -or $map.ContainsKey('gh-stdout') -or $map.ContainsKey('gh-stderr')
+        if ($ghSet) {
             $stubDir = Join-Path $work "gh-$name"
             New-Item -ItemType Directory -Path $stubDir | Out-Null
             $ghOut = ''
             $ghErr = ''
+            $ghCode = '0'
             if ($map.ContainsKey('gh-stdout')) { $ghOut = $map['gh-stdout'] }
             if ($map.ContainsKey('gh-stderr')) { $ghErr = $map['gh-stderr'] }
-            New-GhExe $stubDir $ghOut $ghErr ([int]$map['gh-exit'])
-            $env:PATH = "$stubDir;$oldPath"
+            if ($map.ContainsKey('gh-exit')) { $ghCode = $map['gh-exit'] }
+            [IO.File]::WriteAllText((Join-Path $stubDir 'out'), ($ghOut + "`n"), $utf8)
+            [IO.File]::WriteAllText((Join-Path $stubDir 'err'), ($ghErr + "`n"), $utf8)
+            [IO.File]::WriteAllText((Join-Path $stubDir 'code'), ($ghCode + "`n"), $utf8)
+            New-GhExe $stubDir
         }
 
         $argList = @()
@@ -234,15 +361,6 @@ try {
         }
         $outFile = Join-Path $work "$name.out"
         $errFile = Join-Path $work "$name.err"
-        $startInfo = @{
-            FilePath = 'powershell'
-            ArgumentList = @('-NoProfile','-File',$scriptPath) + $argList
-            Wait = $true
-            NoNewWindow = $true
-            PassThru = $true
-            RedirectStandardOutput = $outFile
-            RedirectStandardError = $errFile
-        }
         $feed = $null
         if ($map.ContainsKey('stdin')) {
             $stdinBody = Get-FixtureBody $map['stdin']
@@ -256,15 +374,11 @@ try {
         } elseif ($map.ContainsKey('stdin-file')) {
             $feed = Join-Path $checks (Join-Path 'files' $map['stdin-file'])
         }
-        if ($feed) {
-            $startInfo['RedirectStandardInput'] = $feed
-        }
-        if ($map.ContainsKey('diff-file')) {
-            $startInfo['WorkingDirectory'] = $work
-        }
-        $proc = Start-Process @startInfo
-        $rc = $proc.ExitCode
-        $env:PATH = $oldPath
+        $childPath = $null
+        if ($stubDir) { $childPath = "$stubDir;$env:PATH" }
+        $workDir = $null
+        if ($map.ContainsKey('diff-file')) { $workDir = $work }
+        $rc = Start-Checked -ScriptPath $scriptPath -ArgList $argList -OutFile $outFile -ErrFile $errFile -Feed $feed -WorkDir $workDir -ChildPath $childPath
         if (Test-Path -LiteralPath $dest) {
             $item = Get-Item -LiteralPath $dest
             if ($item.Attributes -band [IO.FileAttributes]::ReadOnly) {
@@ -324,12 +438,21 @@ try {
                 $mismatch += ' file-result'
             }
         }
-        if ($map.ContainsKey('file-contains')) {
+        if ($map.ContainsKey('file-contains') -or $map.ContainsKey('file-lacks')) {
             $storeText = ''
             if (Test-Path -LiteralPath $dest) {
                 $storeText = [IO.File]::ReadAllText($dest)
             }
-            if (-not $storeText.Contains($map['file-contains'])) { $mismatch += ' file-contains' }
+            if ($map.ContainsKey('file-contains')) {
+                foreach ($needle in @($map['file-contains'])) {
+                    if (-not $storeText.Contains([string]$needle)) { $mismatch += ' file-contains' }
+                }
+            }
+            if ($map.ContainsKey('file-lacks')) {
+                foreach ($needle in @($map['file-lacks'])) {
+                    if ($storeText.Contains([string]$needle)) { $mismatch += ' file-lacks' }
+                }
+            }
         }
         if ($mismatch) {
             [Console]::Error.WriteLine("FAIL $name $mismatch")

@@ -53,6 +53,18 @@ drop_path() {
   return 1
 }
 
+leaves_work() {
+  case "$1" in
+    ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
+      return 0
+      ;;
+    /*|[A-Za-z]:*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
 classify() {
   local path=$1 base
   base=${path##*/}
@@ -368,6 +380,9 @@ emit_parsed() {
   local -a rows=()
   local covered s e next first dest kind_word
 
+  if leaves_work "$path"; then
+    fail "path leaves the working directory: $path"
+  fi
   if [ ! -f "$path" ] || [ ! -r "$path" ]; then
     fail "cannot read $path"
   fi

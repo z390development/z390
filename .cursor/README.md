@@ -41,6 +41,6 @@ One runner pair serves every such script: `skills/checks/run.sh` and `skills/che
 
 `run.sh` runs the bash cases in one checks directory. `run.ps1` runs the PowerShell cases in that directory. A case may name one flavour. When it does, only that flavour runs it. The runner exits 0 only when every case it runs matches. An expected exit of 8 is a pass when the case expects 8.
 
-`runchecks.sh` and `runchecks.ps1` sit in `.cursor`. Each runs every `skills/*/checks` directory that contains `cases.txt`, one after another, and stops when a directory fails. They are not yet called from the groovy, bat, or bash product suites.
+`runchecks.sh` and `runchecks.ps1` sit in `.cursor`. Each runs every `skills/*/checks` directory that contains `cases.txt`, one after another, and stops when a directory fails. They are not yet called from the groovy, bat, or bash product suites. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
 
 When both bash and PowerShell can start, run both `runchecks.sh` and `runchecks.ps1`. When only one can start, run that one. When neither can start, the run has failed.

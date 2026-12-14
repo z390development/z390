@@ -219,8 +219,20 @@ function Add-Outside {
     }
 }
 
+function Test-LeavesWork {
+    param([string]$Path)
+    if ([IO.Path]::IsPathRooted($Path)) { return $true }
+    foreach ($seg in ($Path -split '[\\/]')) {
+        if ($seg -eq '..') { return $true }
+    }
+    return $false
+}
+
 function Write-Parsed {
     param($File, [string]$Lang)
+    if (Test-LeavesWork $File.Path) {
+        Fail-Run "path leaves the working directory: $($File.Path)"
+    }
     if (-not (Test-Path -LiteralPath $File.Path -PathType Leaf)) {
         Fail-Run "cannot read $($File.Path)"
     }

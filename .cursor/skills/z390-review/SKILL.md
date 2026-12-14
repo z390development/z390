@@ -98,7 +98,7 @@ The build runs the linter configured by `src/checkstyle.xml`. This lens does not
 
 A Java comment follows the Java comments rule in the z390 skill. A comment that breaks it fails this lens.
 
-A changed line that contains an `emul*` word, as the z390 skill defines that word, fails this lens. That includes a line the change adds, and a line the change edits and leaves the word on. An `emul*` word on a line the change does not touch is left as it stands.
+A changed line that contains a word the Terminology section sets aside fails this lens. That includes a line the change adds, and a line the change edits and leaves the word on. A set-aside word on a line the change does not touch is left as it stands.
 
 ## Lens 3: Documentation in the doc folder
 
@@ -108,7 +108,7 @@ A new or moved page must be linked from the existing manual and from the site na
 
 The page to update is the one the z390 skill's Documentation section names for that area. Doc prose follows `doc/contributing/contribute_docs.md`. A product name uses a lowercase `z` and capitalized `COBOL`, `VSAM`, `CICS`, or `SORT`. A tool or script name is lowercase.
 
-A changed line in the doc folder that contains an `emul*` word, as the z390 skill defines that word, fails this lens. That includes a line the change adds, and a line the change edits and leaves the word on. An `emul*` word on a line the change does not touch is left as it stands.
+A changed line in the doc folder that contains a word the Terminology section sets aside fails this lens. That includes a line the change adds, and a line the change edits and leaves the word on. A set-aside word on a line the change does not touch is left as it stands.
 
 A Java message the change adds, changes, or removes is recorded as the z390 skill describes. A change that leaves the inventory behind fails this lens. User documentation of the `zvsam` option follows the z390 skill. A page that breaks that rule fails this lens.
 

@@ -1,8 +1,8 @@
 name: repo
 script: z390-findings-manager
-args: --repo onlyone
+args: --repo onlyone --pr 1
 exit: 8
-stderr-contains: z390-findings-manager:
+stderr-contains: --repo must be owner/repo
 
 name: gh-list
 script: z390-findings-manager
@@ -155,11 +155,107 @@ stdout:
 name: bad-args
 script: z390-diff-prep
 args: --nope
+diff-file: empty.diff
 exit: 8
-stderr-contains: z390-diff-prep:
+stderr-contains: unusable arguments: --nope
 
 name: missing-diff
 script: z390-diff-prep
 args: --diff-file z390-diff-prep-no-such-file
 exit: 8
 stderr-contains: z390-diff-prep:
+
+name: gh-quotes
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: say ' "
+gh-exit: 0
+gh-stdout: say ' "
+gh-stderr: warn-from-gh
+
+name: gh-stdout-only
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: from-stdout-only
+gh-stdout: from-stdout-only
+
+name: path-dotdot
+script: z390-diff-prep
+diff-file: dotdot.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: path-absolute
+script: z390-diff-prep
+diff-file: abs.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: ps-case
+script: z390-findings-manager
+args: --REPO owner/repo --PR 1
+exit: 0
+stdout: []
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: bash-case
+script: z390-findings-manager
+args: --REPO owner/repo --PR 1
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash
+
+name: ps-tron
+script: z390-findings-manager
+args: tron --repo owner/repo --pr 1
+exit: 0
+stdout: []
+stderr-contains: z390-findings-manager: trace
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: bash-tron
+script: z390-findings-manager
+args: tron --repo owner/repo --pr 1
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash
+
+name: prep-ps-case
+script: z390-diff-prep
+args: TRON
+diff-file: sample.diff
+exit: 0
+stderr-contains: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-case
+script: z390-diff-prep
+args: TRON
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash
+
+name: prep-ps-tron
+script: z390-diff-prep
+args: tron
+diff-file: sample.diff
+exit: 0
+stderr-contains: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-tron
+script: z390-diff-prep
+args: tron
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments
+flavour: bash

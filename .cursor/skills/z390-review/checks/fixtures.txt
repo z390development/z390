@@ -85,6 +85,18 @@ diff --git a/files/skip.binary.dat b/files/skip.binary.dat
 +data
 !!!!!!!!!! files/empty.diff
 
+!!!!!!!!!! files/dotdot.diff
+diff --git a/../outside.sh b/../outside.sh
+--- a/../outside.sh
++++ b/../outside.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/abs.diff
+diff --git a/outside.sh b/outside.sh
+--- a/outside.sh
++++ /outside.sh
+@@ -1,0 +1,1 @@
++echo hi
 !!!!!!!!!! files/Widget.java
 class Widget {
     int add(int a, int b) {

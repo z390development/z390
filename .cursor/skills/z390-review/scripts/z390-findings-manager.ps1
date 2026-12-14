@@ -10,21 +10,75 @@ function Fail-Run {
     exit $Code
 }
 
+function Test-Switch {
+    param([string]$Arg, [string]$Name)
+    return $Arg.Equals($Name, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Trace-Run {
+    param([string]$Message)
+    if ($script:Trace) {
+        [Console]::Error.WriteLine("z390-findings-manager: trace $Message")
+    }
+}
+
+function ConvertTo-WindowsArg {
+    param([string]$Text)
+    if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
+    if ($Text -notmatch '[\s"]') { return $Text }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append('"')
+    $pending = 0
+    foreach ($ch in $Text.ToCharArray()) {
+        if ($ch -eq '\') {
+            $pending++
+            continue
+        }
+        if ($ch -eq '"') {
+            [void]$sb.Append(('\' * (($pending * 2) + 1)))
+            [void]$sb.Append('"')
+            $pending = 0
+            continue
+        }
+        if ($pending -gt 0) {
+            [void]$sb.Append(('\' * $pending))
+            $pending = 0
+        }
+        [void]$sb.Append($ch)
+    }
+    if ($pending -gt 0) { [void]$sb.Append(('\' * ($pending * 2))) }
+    [void]$sb.Append('"')
+    return $sb.ToString()
+}
+
 function Invoke-Gh {
     param([string[]]$GhArgs)
-    $outFile = [System.IO.Path]::GetTempFileName()
-    $errFile = [System.IO.Path]::GetTempFileName()
+    $gh = Get-Command -Name gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $gh) { Fail-Run 'gh failed to start: gh not found' }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $gh.Source
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $parts = New-Object System.Collections.Generic.List[string]
+    foreach ($arg in $GhArgs) { [void]$parts.Add((ConvertTo-WindowsArg $arg)) }
+    $psi.Arguments = ($parts -join ' ')
     try {
-        $proc = Start-Process -FilePath 'gh' -ArgumentList $GhArgs -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        $proc.WaitForExit()
         $code = $proc.ExitCode
         if ($null -eq $code) { $code = 1 }
-        $stdout = [System.IO.File]::ReadAllText($outFile)
-        $stderr = [System.IO.File]::ReadAllText($errFile)
+        $stdout = $outTask.Result
+        $stderr = $errTask.Result
         if ($code -ne 0) {
             $shown = @()
             foreach ($arg in $GhArgs) {
-                $display = $arg.Replace('\"', '"')
-                if ($display -match '\s') { $shown += "'$display'" } else { $shown += $display }
+                if ($arg -match '\s') { $shown += "'$arg'" } else { $shown += $arg }
             }
             [Console]::Error.WriteLine("z390-findings-manager: gh failed (exit ${code}): gh $($shown -join ' ')")
             if ($stdout) { [Console]::Error.WriteLine($stdout.TrimEnd("`r", "`n")) }
@@ -34,8 +88,6 @@ function Invoke-Gh {
         return $stdout.TrimEnd("`r", "`n")
     } catch {
         Fail-Run "gh failed to start: $($_.Exception.Message)"
-    } finally {
-        Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -47,6 +99,7 @@ function Take-Value {
     return $script:ArgList[$Index + 1]
 }
 
+$script:Trace = $false
 $script:ArgList = @($args)
 $repo = ''
 $pr = ''
@@ -54,14 +107,38 @@ $commentId = ''
 $bodyFile = ''
 $i = 0
 while ($i -lt $script:ArgList.Count) {
-    $flag = $script:ArgList[$i]
-    switch ($flag) {
-        '--repo' { $repo = Take-Value '--repo' $i; $i += 2 }
-        '--pr' { $pr = Take-Value '--pr' $i; $i += 2 }
-        '--comment-id' { $commentId = Take-Value '--comment-id' $i; $i += 2 }
-        '--body-file' { $bodyFile = Take-Value '--body-file' $i; $i += 2 }
-        default { Fail-Run "unusable arguments: $flag" }
+    $flag = [string]$script:ArgList[$i]
+    if (Test-Switch $flag 'tron') {
+        $script:Trace = $true
+        $i += 1
+        continue
     }
+    if (Test-Switch $flag 'troff') {
+        $script:Trace = $false
+        $i += 1
+        continue
+    }
+    if (Test-Switch $flag '--repo') {
+        $repo = Take-Value '--repo' $i
+        $i += 2
+        continue
+    }
+    if (Test-Switch $flag '--pr') {
+        $pr = Take-Value '--pr' $i
+        $i += 2
+        continue
+    }
+    if (Test-Switch $flag '--comment-id') {
+        $commentId = Take-Value '--comment-id' $i
+        $i += 2
+        continue
+    }
+    if (Test-Switch $flag '--body-file') {
+        $bodyFile = Take-Value '--body-file' $i
+        $i += 2
+        continue
+    }
+    Fail-Run "unusable arguments: $flag"
 }
 
 if ([string]::IsNullOrEmpty($repo)) {
@@ -95,11 +172,12 @@ $filter = @'
 [.comments[]? | . as $c | ($c.body // "") as $b | ($b | split("\n")) as $lines | select(($lines[0] | startswith("Key: ")) and (($lines[1] // "") | test("^Status: (Open|Resolved)\r?$"))) | {id: ($c.url | split("issuecomment-") | last), key: ($lines[0][5:] | sub("\r$"; "")), status: ($lines[1] | sub("^Status: "; "") | sub("\r$"; "")), body: $b}]
 '@.Trim()
 
+Trace-Run $mode
 $stdout = ''
 try {
     switch ($mode) {
         'list' {
-            $stdout = Invoke-Gh @('pr', 'view', $pr, '--repo', $repo, '--json', 'comments', '--jq', ($filter.Replace('"', '\"')))
+            $stdout = Invoke-Gh @('pr', 'view', $pr, '--repo', $repo, '--json', 'comments', '--jq', $filter)
             if ([string]::IsNullOrWhiteSpace($stdout)) {
                 Fail-Run 'gh returned no comment list'
             }

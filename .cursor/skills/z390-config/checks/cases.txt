@@ -54,6 +54,7 @@ start-file: control.start.binary.dat
 name: set-high
 args: set --item a --default no
 exit: 8
+stderr-contains: unsupported input
 stdin-file: set-high.stdin.binary.dat
 file: absent
 
@@ -68,6 +69,7 @@ args: set --item a --default no
 exit: 0
 stdin-file: set-crlf.stdin.binary.dat
 file: hello
+file-contains: "default": false
 
 name: set-control
 args: set --item a --default no
@@ -129,6 +131,7 @@ args: set --item a --default no
 exit: 0
 stdin: set-empty
 file-contains: "value": ""
+file-contains: "default": false
 
 name: set-replace
 args: set --item a --default no
@@ -136,6 +139,8 @@ exit: 0
 start: set-replace-start
 stdin: set-replace
 file-contains: "value": "new"
+file-contains: "default": false
+file-lacks: "value": "old"
 
 name: item-case
 args: get --item a

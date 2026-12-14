@@ -49,6 +49,18 @@ section_body() {
   return 1
 }
 
+path_leaves() {
+  case "$1" in
+    ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
+      return 0
+      ;;
+    /*|[A-Za-z]:*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
 materialize_tree() {
   local root=$1 line id capturing=0
   if [ ! -f "$checks/fixtures.txt" ]; then
@@ -61,6 +73,10 @@ materialize_tree() {
         id=${line#!!!!!!!!!! }
         case "$id" in
           */*)
+            if path_leaves "$id"; then
+              printf '%s\n' "z390-checks: path leaves the work directory: $id" >&2
+              exit 8
+            fi
             mkdir -p "$root/$(dirname "$id")"
             : > "$root/$id"
             capturing=1
@@ -91,7 +107,8 @@ reset_case() {
   stdin_name=
   start_file=
   stdin_file=
-  file_contains=
+  file_contains=()
+  file_lacks=()
   body_name=
   file_result=
   result_file=
@@ -142,6 +159,14 @@ run_case() {
     return
   fi
   base=$(basename "$script" .sh)
+  if path_leaves "$name" \
+    || { [ -n "$start_file" ] && path_leaves "$start_file"; } \
+    || { [ -n "$stdin_file" ] && path_leaves "$stdin_file"; } \
+    || { [ -n "$result_file" ] && path_leaves "$result_file"; }; then
+    printf 'FAIL %s path leaves the work directory\n' "$name" >&2
+    fails=$((fails + 1))
+    return
+  fi
 
   dest="$work/${name}.json"
   rm -f "$dest"
@@ -166,15 +191,29 @@ run_case() {
   if [ "$gh_set" -eq 1 ]; then
     stubdir="$work/gh-$name"
     mkdir -p "$stubdir"
-    cat > "$stubdir/gh" << EOF
+    cat > "$stubdir/gh" << 'EOF'
 #!/bin/sh
-printf '%s\n' '$gh_stdout'
-printf '%s\n' '$gh_stderr' >&2
-exit $gh_exit
+dir=$(dirname "$0")
+cat "$dir/out"
+cat "$dir/err" >&2
+code=$(cat "$dir/code")
+case "$code" in
+  ''|*[!0-9]*) exit 1 ;;
+esac
+exit "$code"
 EOF
     chmod +x "$stubdir/gh"
-    PATH="$stubdir:$PATH"
-    export PATH
+    printf '%s\n' "$gh_stdout" > "$stubdir/out"
+    printf '%s\n' "$gh_stderr" > "$stubdir/err"
+    if [ -n "$gh_exit" ]; then
+      printf '%s\n' "$gh_exit" > "$stubdir/code"
+    else
+      printf '%s\n' 0 > "$stubdir/code"
+    fi
+  fi
+  child_path=$PATH
+  if [ -n "$stubdir" ]; then
+    child_path="$stubdir:$PATH"
   fi
 
   arg_array=()
@@ -218,20 +257,16 @@ EOF
   fi
   if [ -n "$diff_file" ]; then
     if [ -n "$feed" ]; then
-      ( cd "$work" && "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
+      ( cd "$work" && PATH="$child_path" "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
     else
-      ( cd "$work" && "${cmd[@]}" ) >"$out" 2>"$err"
+      ( cd "$work" && PATH="$child_path" "${cmd[@]}" ) >"$out" 2>"$err"
     fi
   elif [ -n "$feed" ]; then
-    "${cmd[@]}" < "$feed" >"$out" 2>"$err"
+    PATH="$child_path" "${cmd[@]}" < "$feed" >"$out" 2>"$err"
   else
-    "${cmd[@]}" >"$out" 2>"$err"
+    PATH="$child_path" "${cmd[@]}" >"$out" 2>"$err"
   fi
   rc=$?
-  if [ -n "$stubdir" ]; then
-    PATH=${PATH#${stubdir}:}
-    export PATH
-  fi
   if [ "$readonly_file" -eq 1 ] && [ -f "$dest" ]; then
     chmod u+w "$dest"
   fi
@@ -285,13 +320,18 @@ EOF
   elif [ -n "$file_result" ]; then
     mismatch="$mismatch file-result"
   fi
-  if [ -n "$file_contains" ]; then
-    store_text=$(cat "$dest" 2>/dev/null || true)
+  store_text=$(cat "$dest" 2>/dev/null || true)
+  for needle in "${file_contains[@]}"; do
     case "$store_text" in
-      *"$file_contains"*) ;;
+      *"$needle"*) ;;
       *) mismatch="$mismatch file-contains" ;;
     esac
-  fi
+  done
+  for needle in "${file_lacks[@]}"; do
+    case "$store_text" in
+      *"$needle"*) mismatch="$mismatch file-lacks" ;;
+    esac
+  done
 
   if [ -n "$mismatch" ]; then
     printf 'FAIL %s %s\n' "$name" "$mismatch" >&2
@@ -327,7 +367,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     stdin) stdin_name=$val ;;
     start-file) start_file=$val ;;
     stdin-file) stdin_file=$val ;;
-    file-contains) file_contains=$val ;;
+    file-contains) file_contains+=("$val") ;;
+    file-lacks) file_lacks+=("$val") ;;
     body) body_name=$val ;;
     file) file_result=$val ;;
     result) result_file=$val ;;
