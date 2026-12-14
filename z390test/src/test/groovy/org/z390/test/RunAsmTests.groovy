@@ -310,6 +310,18 @@ class RunAsmTests extends z390Test {
                 .findAll { !it.contains('MZ390') && !it.contains('FID=') }
         assert expected == errLines, "TESTEQUG.ERR diagnostics differ from TESTEQUG.TF1"
     }
+
+    @Test
+    void test_TESTEQUF() { // expect error 794
+        int rc = this.asm(basePath("rt", "mlc", "TESTEQUF"), *options, 'notiming')
+        this.printOutput()
+        assert rc == 12
+        loadFile(basePath("rt", "mlc", "TESTEQUF.TF1"), 'TF1')
+        def expected = fileData.get('TF1').readLines()
+        def errLines = fileData.get('ERR').readLines()
+                .findAll { !it.contains('MZ390') && !it.contains('FID=') }
+        assert expected == errLines, "TESTEQUF.ERR diagnostics differ from TESTEQUF.TF1"
+    }
     @Test
     void test_TESTLABL() {
         int rc = this.asmlg(basePath("rt", "mlc", "TESTLABL"), *options)

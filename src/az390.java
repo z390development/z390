@@ -913,6 +913,9 @@ public  class  az390 implements Runnable {
     /** variable      */ int exp_len = 1;
     /** symbol id of the expression's leftmost term, after any unary operators and left parentheses, if that term is a defined symbol of type sym_rel, sym_sdt or sym_rld, else 0; set to 0 by calc_exp and set by push_exp_sym */ int exp_equ_len_sid = 0; // #984
     /** name of the expression's leftmost term, after any unary operators and left parentheses, if that term is a symbol that is not defined at this statement, else null; set to null by calc_exp and set by push_exp_sym */ String exp_equ_len_name = null; // #984
+    /** true while calc_abs_exp evaluates an EQU length operand, so push_exp_sym flags any symbol not previously defined (issue 984) */ boolean exp_equ_len_chk = false; // #984
+    /** source line index of the EQU statement whose length operand is being evaluated, for the previously-defined check */ int exp_equ_len_line = 0; // #984
+    /** name of a length-operand symbol defined on a later line than the EQU statement, else null */ String exp_equ_len_late = null; // #984
     /** number of values on the expression value stack (exp_stk_sym_esd, exp_stk_sym_val) */ int tot_exp_stk_sym = 0; // #984
     /** number of operators on the expression operator stack (exp_stk_op) */ int tot_exp_stk_op  = 0; // #984
     /** variable      */ int[]    exp_stk_sym_esd = (int[]) Array.newInstance(int.class, max_exp_stk);
@@ -8156,6 +8159,9 @@ public  class  az390 implements Runnable {
                             || sym_type[cur_sid] == sym_rld)) {      // #984
                     exp_equ_len_sid = cur_sid; // leftmost term has the type of a label or of an EQU symbol // #984
                 } // #984
+                if (exp_equ_len_chk && sym_def[cur_sid] > exp_equ_len_line) { // #984 length operand symbol not previously defined
+                    exp_equ_len_late = exp_token; // #984
+                } // #984
                 exp_stk_sym_esd[tot_exp_stk_sym-1]  = esd_base[sym_esd[cur_sid]]; // RPI 301
                 exp_stk_sym_val[tot_exp_stk_sym-1]  = sym_loc[cur_sid];
             } else {
@@ -11963,8 +11969,15 @@ public  class  az390 implements Runnable {
                     if (exp_index < exp_text.length()) {
                         if (exp_text.charAt(exp_index) != ',') {
                             sym_equ_len_sid[store_sid] = -1; // #984
+                            exp_equ_len_chk = true; // #984
+                            exp_equ_len_line = bal_line_index; // #984
+                            exp_equ_len_late = null; // #984
                             if (calc_abs_exp()) { // RPI 340
                                 sym_len[store_sid] = exp_val;
+                            }
+                            exp_equ_len_chk = false; // #984
+                            if (gen_obj_code && exp_equ_len_late != null) { // #984 HLASM: length operand symbols must be previously defined
+                                log_error(794,"equ length operand symbol not previously defined - " + exp_equ_len_late); // #984
                             }
                         }
                     }

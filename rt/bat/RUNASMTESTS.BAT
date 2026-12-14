@@ -67,6 +67,10 @@ call bat\asm   %z_TraceMode% rt\mlc\TESTEQUG trace sysmac(mac) noloadhigh notimi
 findstr /v /c:"MZ390" /c:"FID=" rt\mlc\TESTEQUG.ERR > rt\mlc\TESTEQUG.ERR.flt
 fc rt\mlc\TESTEQUG.ERR.flt rt\mlc\TESTEQUG.TF1 > nul || goto error
 del rt\mlc\TESTEQUG.ERR.flt
+call bat\asm   %z_TraceMode% rt\mlc\TESTEQUF trace sysmac(mac) noloadhigh notiming
+findstr /v /c:"MZ390" /c:"FID=" rt\mlc\TESTEQUF.ERR > rt\mlc\TESTEQUF.ERR.flt
+fc rt\mlc\TESTEQUF.ERR.flt rt\mlc\TESTEQUF.TF1 > nul || goto error
+del rt\mlc\TESTEQUF.ERR.flt
 call bat\asmlg %z_TraceMode% rt\mlc\TESTLABL trace sysmac(mac) noloadhigh                     || goto error
 call bat\asm   %z_TraceMode% rt\mlc\ATTRIB$O trace sysmac(mac)                                || goto error
 call rt\bat\ZOPCHECK %z_TraceMode%                                                            || goto error

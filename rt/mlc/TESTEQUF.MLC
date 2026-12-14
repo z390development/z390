@@ -1,0 +1,31 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-15 PTL #984 Test an EQU length operand that names a later
+*                     symbol. HLASM requires every symbol in the
+*                     length operand to be previously defined; az390
+*                     must issue error 794 and end with return code 12.
+* TESTEQUF.TF1 holds the expected message with the line number of BAD.
+*********************************************************************
+TESTEQUF CSECT
+         USING *,15
+FWD      EQU   7
+BAD      EQU   5,LATER
+LATER    EQU   3
+         BR    14
+         END
