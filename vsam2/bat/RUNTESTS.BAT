@@ -30,6 +30,10 @@ REM TESTCB test
 set ERRMSG=TESTTSCB assembly/link/execute error
 call vsam2\bat\TESTTSCB %z_TraceMode% zVSAM(2) || goto errmsg
 
+REM Catalog load and walk test
+set ERRMSG=TESTVCAT assembly/link/execute error
+call vsam2\bat\TESTVCAT %z_TraceMode% zVSAM(2) || goto errmsg
+
 REM zREPRO tests for LOAD/UUNLOAD/VERIFY/BUILDAIX
 call vsam2\bat\TSTLOAD.BAT %z_TraceMode% "%~1" || goto error
 
