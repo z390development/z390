@@ -71,6 +71,33 @@ exit /b %Z390CODE%
     [IO.File]::WriteAllText((Join-Path $Dir 'gh.cmd'), $text, $utf8)
 }
 
+function Get-GhStandin {
+    if ($script:GhStandin -and (Test-Path -LiteralPath $script:GhStandin)) { return $script:GhStandin }
+    $dest = Join-Path $work 'gh-standin.exe'
+    $src = @'
+using System;
+using System.IO;
+public class Z390GhStandin {
+    public static int Main(string[] args) {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        File.WriteAllText(Path.Combine(dir, "args"), string.Join(" ", args) + Environment.NewLine);
+        string outPath = Path.Combine(dir, "out");
+        string errPath = Path.Combine(dir, "err");
+        string codePath = Path.Combine(dir, "code");
+        if (File.Exists(outPath)) Console.Out.Write(File.ReadAllText(outPath));
+        if (File.Exists(errPath)) Console.Error.Write(File.ReadAllText(errPath));
+        string codeText = File.Exists(codePath) ? File.ReadAllText(codePath).Trim() : "";
+        int code;
+        if (codeText.Length == 0 || !int.TryParse(codeText, out code) || code < 0) return 1;
+        return code;
+    }
+}
+'@
+    Add-Type -TypeDefinition $src -OutputAssembly $dest -OutputType ConsoleApplication
+    $script:GhStandin = $dest
+    return $dest
+}
+
 function ConvertTo-WindowsArg {
     param([string]$Text)
     if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
@@ -188,7 +215,7 @@ function Read-Cases {
         $key = $line.Substring(0, $idx)
         $val = $line.Substring($idx + 1)
         if ($val.StartsWith(' ')) { $val = $val.Substring(1) }
-        $repeat = @('file-contains','file-lacks','stdout-contains','stderr-lacks')
+        $repeat = @('file-contains','file-lacks','stdout-contains','stdout-lacks','stderr-lacks')
         if (($repeat -contains $key) -and $map.ContainsKey($key)) {
             $map[$key] = @($map[$key]) + $val
         } else {
@@ -279,7 +306,7 @@ try {
             $failed++
             continue
         }
-        $known = @('name','args','exit','stdout','stdout-contains','stderr-contains','stderr-lacks','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','file-lacks','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','script','diff-file')
+        $known = @('name','args','exit','stdout','stdout-contains','stdout-lacks','stderr-contains','stderr-lacks','stderr-prefix','start','stdin','start-file','stdin-file','file-contains','file-lacks','body','file','result','flavour','readonly','gh-exit','gh-stdout','gh-stderr','gh-stub','script','diff-file')
         $unknown = @($map.Keys | Where-Object { $known -notcontains $_ })
         if ($unknown.Count -gt 0) {
             [Console]::Error.WriteLine("FAIL $name unknown field $($unknown -join ',')")
@@ -357,7 +384,8 @@ try {
         if (Test-Path -LiteralPath $dest) { $before = [IO.File]::ReadAllBytes($dest) }
 
         $stubDir = $null
-        $ghSet = $map.ContainsKey('gh-exit') -or $map.ContainsKey('gh-stdout') -or $map.ContainsKey('gh-stderr')
+        $ghCmdOnly = $map.ContainsKey('gh-stub') -and $map['gh-stub'] -eq 'cmd'
+        $ghSet = $map.ContainsKey('gh-exit') -or $map.ContainsKey('gh-stdout') -or $map.ContainsKey('gh-stderr') -or $ghCmdOnly
         if ($ghSet) {
             $stubDir = Join-Path $work "gh-$name"
             New-Item -ItemType Directory -Path $stubDir | Out-Null
@@ -370,7 +398,11 @@ try {
             [IO.File]::WriteAllText((Join-Path $stubDir 'out'), ($ghOut + "`n"), $utf8)
             [IO.File]::WriteAllText((Join-Path $stubDir 'err'), ($ghErr + "`n"), $utf8)
             [IO.File]::WriteAllText((Join-Path $stubDir 'code'), ($ghCode + "`n"), $utf8)
-            New-GhCmd $stubDir
+            if ($ghCmdOnly) {
+                New-GhCmd $stubDir
+            } else {
+                Copy-Item -LiteralPath (Get-GhStandin) -Destination (Join-Path $stubDir 'gh.exe')
+            }
         }
 
         $argList = @()
@@ -419,7 +451,9 @@ try {
             }
         }
         $childPath = $null
-        if ($stubDir) { $childPath = "$stubDir;$env:PATH" }
+        if ($stubDir) {
+            if ($ghCmdOnly) { $childPath = $stubDir } else { $childPath = "$stubDir;$env:PATH" }
+        }
         $workDir = $null
         if ($map.ContainsKey('diff-file') -and -not [string]::IsNullOrEmpty([string]$map['diff-file'])) { $workDir = $work }
         Trace-Run $name
@@ -447,6 +481,11 @@ try {
         if ($map.ContainsKey('stdout-contains')) {
             foreach ($needle in @($map['stdout-contains'])) {
                 if (-not $actualOut.Contains([string]$needle)) { $mismatch += ' stdout-contains' }
+            }
+        }
+        if ($map.ContainsKey('stdout-lacks')) {
+            foreach ($needle in @($map['stdout-lacks'])) {
+                if ($actualOut.Contains([string]$needle)) { $mismatch += ' stdout-lacks' }
             }
         }
         if ($map.ContainsKey('stderr-contains') -and -not $actualErr.Contains($map['stderr-contains'])) {

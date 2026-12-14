@@ -146,3 +146,23 @@ echo hi
 tool() {
     echo go
 }
+!!!!!!!!!! files/plus.diff
+diff --git a/files/plus.txt b/files/plus.txt
+--- a/files/plus.txt
++++ b/files/plus.txt
+@@ -1,0 +1,1 @@
++++ marker
+!!!!!!!!!! files/plus.txt
+++ marker
+!!!!!!!!!! files/bs-dir.diff
+diff --git a/out.sh b/out.sh
+--- a/out.sh
++++ \dir\file.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/bs-unc.diff
+diff --git a/out.sh b/out.sh
+--- a/out.sh
++++ \\server\share\file.sh
+@@ -1,0 +1,1 @@
++echo hi

@@ -27,7 +27,7 @@ A step that can be scripted is a script. The model does the work that cannot be 
 | `z390-findings-manager.sh`, `z390-findings-manager.ps1` | `skills/z390-review/scripts` |
 | `z390-diff-prep.sh`, `z390-diff-prep.ps1` | `skills/z390-review/scripts` |
 
-Start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, bash is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried.
+On Windows, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When PowerShell itself cannot be started, start the bash script. On any other system, start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, the one named for that system is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried.
 
 Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. `tron` and `troff` are PowerShell trace switches. Bash does not implement them.
 

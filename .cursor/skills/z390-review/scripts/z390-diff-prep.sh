@@ -60,7 +60,7 @@ leaves_work() {
     ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
       return 0
       ;;
-    /*|[A-Za-z]:*)
+    /*|[A-Za-z]:*|\\*)
       return 0
       ;;
   esac
@@ -92,25 +92,35 @@ parse_diff() {
         current_hunk=-1
         ;;
       '+++ '*)
-        path=${line#+++ }
-        path=${path%%$'\t'*}
-        if [ "$path" = "/dev/null" ]; then
-          slot=-1
+        if [ "$in_hunk" -eq 1 ]; then
+          if [ "$current_hunk" -ge 0 ]; then
+            add_slot+=("$slot")
+            add_hunk+=("$current_hunk")
+            add_line+=("$new_line")
+            add_text+=("${line#+}")
+            new_line=$((new_line + 1))
+          fi
+        else
+          path=${line#+++ }
+          path=${path%%$'\t'*}
+          if [ "$path" = "/dev/null" ]; then
+            slot=-1
+            in_hunk=0
+            continue
+          fi
+          case "$path" in
+            b/*) path=${path#b/} ;;
+          esac
+          if drop_path "$path"; then
+            slot=-1
+            in_hunk=0
+            continue
+          fi
+          file_path+=("$path")
+          slot=$((${#file_path[@]} - 1))
           in_hunk=0
-          continue
+          current_hunk=-1
         fi
-        case "$path" in
-          b/*) path=${path#b/} ;;
-        esac
-        if drop_path "$path"; then
-          slot=-1
-          in_hunk=0
-          continue
-        fi
-        file_path+=("$path")
-        slot=$((${#file_path[@]} - 1))
-        in_hunk=0
-        current_hunk=-1
         ;;
       '@@ '*)
         if [ "$slot" -lt 0 ]; then

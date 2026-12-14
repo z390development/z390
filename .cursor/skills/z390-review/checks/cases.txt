@@ -202,6 +202,24 @@ diff-file: abs.diff
 exit: 8
 stderr-contains: path leaves the working directory
 
+name: path-backslash
+script: z390-diff-prep
+diff-file: bs-dir.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: path-unc
+script: z390-diff-prep
+diff-file: bs-unc.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: plus-marker
+script: z390-diff-prep
+diff-file: plus.diff
+exit: 0
+stdout-contains: ++ marker
+
 name: ps-case
 script: z390-findings-manager
 args: --REPO owner/repo --PR 1
@@ -290,6 +308,9 @@ diff-file: cut.diff
 exit: 0
 stdout-contains: kind: method
 stdout-contains: name: run
+stdout-contains: void run() {
+stdout-contains: }
+stdout-lacks: return;
 
 name: fm-ps-troff
 script: z390-findings-manager
@@ -324,3 +345,14 @@ diff-file: empty.diff
 exit: 8
 stderr-contains: unusable arguments: troff
 flavour: bash
+
+name: gh-cmd-only
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: gh failed to start: gh not found
+flavour: powershell
+gh-stub: cmd
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh

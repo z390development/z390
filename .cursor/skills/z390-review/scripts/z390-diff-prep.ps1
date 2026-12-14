@@ -375,7 +375,7 @@ foreach ($raw in $diffLines) {
         $inHunk = $false
         continue
     }
-    if ($line.StartsWith('+++ ')) {
+    if ($line.StartsWith('+++ ') -and -not $inHunk) {
         $path = $line.Substring(4)
         $tab = $path.IndexOf("`t")
         if ($tab -ge 0) { $path = $path.Substring(0, $tab) }

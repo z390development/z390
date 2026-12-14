@@ -55,7 +55,7 @@ path_leaves() {
     ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
       return 0
       ;;
-    /*|[A-Za-z]:*)
+    /*|[A-Za-z]:*|\\*)
       return 0
       ;;
   esac
@@ -102,6 +102,7 @@ reset_case() {
   stdout_exact=
   stdout_set=0
   stdout_contains=()
+  stdout_lacks=()
   stderr_contains=
   stderr_lacks=()
   stderr_prefix=
@@ -307,6 +308,11 @@ EOF
       *) mismatch="$mismatch stdout-contains" ;;
     esac
   done
+  for needle in "${stdout_lacks[@]}"; do
+    case "$actual_out" in
+      *"$needle"*) mismatch="$mismatch stdout-lacks" ;;
+    esac
+  done
   for needle in "${stderr_lacks[@]}"; do
     case "$actual_err" in
       *"$needle"*) mismatch="$mismatch stderr-lacks" ;;
@@ -369,6 +375,7 @@ EOF
 
 reset_case
 while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
   case "$line" in
     ''|'#'*)
       if [ -n "$name" ]; then
@@ -390,6 +397,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     exit) exit_code=$val; filled=1 ;;
     stdout) stdout_exact=$val; stdout_set=1; filled=1 ;;
     stdout-contains) stdout_contains+=("$val"); filled=1 ;;
+    stdout-lacks) stdout_lacks+=("$val"); filled=1 ;;
     stderr-lacks) stderr_lacks+=("$val"); filled=1 ;;
     stderr-contains) stderr_contains=$val ;;
     stderr-prefix) stderr_prefix=$val ;;

@@ -63,7 +63,7 @@ A later Yes to store replaces that one value.
 
 `get` and `set` do not ask questions. The model only asks.
 
-The scripts are `scripts/z390-config.sh` and `scripts/z390-config.ps1`, in the directory that contains this skill. Start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, bash is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried. When neither interpreter can start the script, the step has failed. The diagnosis names both attempts and includes the error from each.
+The scripts are `scripts/z390-config.sh` and `scripts/z390-config.ps1`, in the directory that contains this skill. On Windows, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When PowerShell itself cannot be started, start the bash script. On any other system, start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, the one named for that system is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried. When neither interpreter can start the script, the step has failed. The diagnosis names both attempts and includes the error from each.
 
 On a failure to start, or a non-zero exit, report the diagnosis and stop. Do not read or write the JSON by another means.
 
