@@ -1,0 +1,79 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2026 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* 2026-12-10 PTL #984 Resolve forward EQU length chains
+* Test the length attribute of EQU symbols that take it from FLD
+* through a chain of five forward references. The test runs with
+* the default MAXPASS and with MAXPASS(1). FLD is at offset 0 of a
+* DSECT. X1 is a DS with length L'E1 that precedes the chain; the
+* test also checks that X2, the label after X1, is 8 bytes after X1.
+* SK1 is the label of a DS. An EQU of the same name is skipped by
+* AGO and is read in lookahead mode only; SKL holds L'SK1 and
+* precedes SK1.
+*********************************************************************
+         MACRO
+         TEST  &SYM,&LEN
+         LA    R1,L'&SYM
+         CHI   R1,&LEN
+         BE    OK&SYSNDX
+         WTO   'TESTEQUC FAIL AT &SYM EXPECTED &LEN'
+         MVI   FAILED,C'Y'
+OK&SYSNDX DS    0H
+         MEND
+TESTEQUC SUBENTRY
+         EQUREGS
+         TEST  E1,8                five forward references
+         TEST  E2,8                (symbol) in the chain
+         TEST  E5,8                one forward reference
+         TEST  X1,8                DS length from the chain
+         LA    R1,X2-X1
+         CHI   R1,8
+         BE    OKX2
+         WTO   'TESTEQUC FAIL AT X2 EXPECTED X1+8'
+         MVI   FAILED,C'Y'
+OKX2     DS    0H
+         CLI   SKL,4               DS label after a skipped EQU
+         BE    OKSK1
+         WTO   'TESTEQUC FAIL AT SK1 EXPECTED 4'
+         MVI   FAILED,C'Y'
+OKSK1    DS    0H
+         CLI   FAILED,C'Y'
+         BE    ERROR
+         WTO   'TESTEQUC EQU LENGTH CHAINS OK'
+         SUBEXIT
+ERROR    WTO   'TESTEQUC ERROR IN EQU LENGTH CHAIN'
+         SUBEXIT RC=12
+X1       DS    CL(L'E1)
+X2       DS    0C
+E1       EQU   E2
+E2       EQU   (E3)
+E3       EQU   E4
+E4       EQU   E5
+E5       EQU   FLD
+SKB      DS    CL8
+         AIF   (L'SKZ EQ 2).SKGO   starts lookahead for SKZ
+.SKGO    AGO   .SKIP
+SK1      EQU   SKB                 read in lookahead mode only
+.SKIP    ANOP
+SKL      DC    AL1(L'SK1)
+SK1      DS    CL4
+SKZ      DS    CL2
+FAILED   DC    C'N'
+TESTDS   DSECT
+FLD      DS    CL8
+         END

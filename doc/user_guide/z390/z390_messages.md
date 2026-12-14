@@ -756,6 +756,7 @@ be expected to be completely up-to-date. In case of doubt, consult the java code
 | 210 | invalid SYSLIST numeric reference                                                                                   | mz390.java    |
 | 211 | END invalid 24 bit entry address - {hex_rcd}                                                                        | az390.java    |
 | 211 | duplicate keyword parm on call {key}={key_parm}                                                                     | mz390.java    |
+| 212 | first equ length change for {sym_name} from {len} to {len}                                                          | az390.java    |
 | 212 | invalid string in SETB expression                                                                                   | mz390.java    |
 | 213 | invalid string in SETB expression                                                                                   | mz390.java    |
 | 214 | invalid string in SETB expression                                                                                   | mz390.java    |
@@ -847,3 +848,4 @@ be expected to be completely up-to-date. In case of doubt, consult the java code
 | 777 | Instruction length={instruction_length} mismatch ({op_type_len}) for opcode definition {op_tables}                  | tz390.java    |
 | 778 | OPTABLE({opt_optable}) incompatible with MACHINE({opt_machine})                                                     | tz390.java    |
 | 793 | CODEPAGE option error - {msg}                                                                                       | tz390.java    |
+| 794 | equ length operand symbol not previously defined - {sym_name}                                                       | az390.java    |
