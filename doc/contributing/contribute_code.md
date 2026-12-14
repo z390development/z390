@@ -34,6 +34,68 @@ to download the appropriate version for your system.
 You can find a quick reference for some frequently used git commands
 the bottom of this document.
 
+### Install gh
+
+gh is the GitHub command-line tool. It is not strictly required.
+Many LLMs use it to work with GitHub.
+If you plan to use AI to inspect or modify z390 code, install gh.
+
+Install instructions for every system are at <https://cli.github.com/>.
+The steps below are the ones the GitHub CLI project recommends.
+
+On Windows, WinGet is the usual method:
+
+```
+winget install --id GitHub.cli --source winget
+```
+
+The installer changes PATH. Open a new terminal window before you run gh.
+You can also download the Windows installer from <https://cli.github.com/>.
+
+On macOS, Homebrew is the usual method:
+
+```
+brew install gh
+```
+
+On Debian, Ubuntu, and WSL, install from the signed package repository
+published by the GitHub CLI project:
+
+```bash
+(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
+    && sudo mkdir -p -m 755 /etc/apt/keyrings \
+    && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+    && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    && sudo apt update \
+    && sudo apt install gh -y
+```
+
+That command is the one published for Debian and Ubuntu.
+The current commands, and the commands for other Linux distributions,
+are at <https://github.com/cli/cli/blob/trunk/docs/install_linux.md>.
+
+After gh is installed, sign in with a GitHub account.
+This step is the same on every system:
+
+```
+gh auth login
+```
+
+Choose GitHub.com, HTTPS, and login with a web browser.
+The command prints a one-time code and opens a browser page. Paste the code there.
+When it asks whether to authenticate Git with your GitHub credentials, answer yes,
+so that git push and git pull use the same login.
+
+Check that the install and the login worked:
+
+```
+gh --version
+gh auth status
+```
+
 ### Install lfs
 
 LFS is a git feature for Large File Support. z390 uses lfs for storing
@@ -84,6 +146,8 @@ If the job successfully runs, it means you are ready to start development.
 
 This build procedure invokes the standard regression test script.
 Adding the `*All` parameter includes the optional tests.
+To run that full build and the optional tests on GitHub Actions without changing `version.txt`,
+push a branch named `build/**`. See [Full build on GitHub](#full-build-on-github).
 
 Build and regression testing both can take quite some time.
 Luckily, you do not need to do this very often.
@@ -199,11 +263,27 @@ To create a new release:
 When a pull request containing changes to version.txt is merged to main,
 the GitHub Actions workflow will automatically:
 
-1. Build the z390 distribution
-2. Run all tests
+1. Build the z390 distribution with `*All` parameter
+2. Run the full test suite (no exceptions, nothing is skipped)
 3. Create a git tag for the version
 4. Create a GitHub release using the version from version.txt
 5. Attach the distribution zip file to the release
+
+### Full build on GitHub
+
+A change to `version.txt` makes GitHub Actions run the full build:
+`bash/blddist '*All'`, then the test suite with `-PtestMode=full`.
+
+The same full build runs for a branch whose name matches `build/**`.
+Push a branch whose name starts with `build/` to your fork,
+for example `build/cics-fix`, or open a pull request from that branch.
+The name `build` alone does not match. A name with further slashes, such as `build/cics/maps`, does match.
+
+This is the same kind of branch-name trigger as the documentation preview branches
+in [Preview on a fork](contribute_docs.md#preview-on-a-fork).
+A `build/**` run uploads the distribution artifact.
+It does not create a git tag or a GitHub release.
+After the pull request merges, the push to `main` sees the branch name `main`, so a full build on `main` still depends on a change to `version.txt`.
 
 ## Useful technical details
 
