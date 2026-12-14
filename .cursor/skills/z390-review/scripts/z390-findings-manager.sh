@@ -102,21 +102,28 @@ GH_OUT=
 case "$mode" in
   list)
     run_gh gh pr view "$pr" --repo "$repo" --json comments --jq "$filter"
-    if [ -z "$GH_OUT" ]; then
-      fail "gh returned no comment list"
-    fi
+    case "$GH_OUT" in
+      *[![:space:]]*) ;;
+      *) fail "gh returned no comment list" ;;
+    esac
     ;;
   create)
     run_gh gh pr comment "$pr" --repo "$repo" --body-file "$body_file"
-    if [ -z "$GH_OUT" ]; then
-      fail "gh returned no comment URL"
-    fi
+    case "$GH_OUT" in
+      *[![:space:]]*) ;;
+      *) fail "gh returned no comment URL" ;;
+    esac
     ;;
   edit)
     run_gh gh api --method PATCH "repos/${repo}/issues/comments/${comment_id}" -F "body=@${body_file}" --jq .html_url
-    if [ -z "$GH_OUT" ] || [ "$GH_OUT" = null ]; then
-      fail "gh returned no comment URL"
-    fi
+    case "$GH_OUT" in
+      ''|*[$' \t\r\n']*|null)
+        trimmed=$(printf '%s' "$GH_OUT" | tr -d '[:space:]')
+        if [ -z "$trimmed" ] || [ "$GH_OUT" = null ]; then
+          fail "gh returned no comment URL"
+        fi
+        ;;
+    esac
     ;;
 esac
 

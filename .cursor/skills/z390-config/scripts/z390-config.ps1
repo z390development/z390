@@ -8,6 +8,12 @@ function Fail-Run {
     exit 8
 }
 
+trap {
+    $lineNo = $_.InvocationInfo.ScriptLineNumber
+    [Console]::Error.WriteLine("z390-config: unexpected failure at line $lineNo")
+    exit 8
+}
+
 function Trace-Run {
     param([string]$Message)
     if ($script:Trace) {
@@ -213,9 +219,54 @@ function Assert-JsonText {
     }
     function JParseBool {
         $rest = $script:jt.Substring($script:ji)
-        if ($rest.StartsWith('true')) { $script:ji += 4; return }
-        if ($rest.StartsWith('false')) { $script:ji += 5; return }
+        if ($rest.StartsWith('true')) { $script:ji += 4; return $true }
+        if ($rest.StartsWith('false')) { $script:ji += 5; return $false }
         Fail-Run "invalid JSON in $script:jp"
+    }
+    function JParseItem([string]$Name) {
+        JSkip
+        if ((JPeek) -ne '{') { Fail-Run "item $Name has no value" }
+        $script:ji++
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+        $seenValue = $false
+        $seenDefault = $false
+        $entryValue = ''
+        $entryDefault = $false
+        JSkip
+        if ((JPeek) -eq '}') { Fail-Run "item $Name has no value" }
+        while ($true) {
+            JSkip
+            if ((JPeek) -ne '"') { Fail-Run "invalid JSON in $script:jp" }
+            $key = JReadString
+            if (-not $seen.Add($key)) { Fail-Run "invalid JSON in $script:jp" }
+            JSkip
+            if ((JPeek) -ne ':') { Fail-Run "invalid JSON in $script:jp" }
+            $script:ji++
+            JSkip
+            $c = JPeek
+            if ($key -ceq 'value') {
+                if ($seenValue) { Fail-Run "invalid JSON in $script:jp" }
+                if ($c -ne '"') { Fail-Run "item $Name value is not a string" }
+                $entryValue = JReadString
+                $seenValue = $true
+            } elseif ($key -ceq 'default') {
+                if ($seenDefault) { Fail-Run "invalid JSON in $script:jp" }
+                if ($c -ne 't' -and $c -ne 'f') { Fail-Run "item $Name default is not a boolean" }
+                $entryDefault = JParseBool
+                $seenDefault = $true
+            } else {
+                Fail-Run "unsupported JSON in ${script:jp}: unexpected member $key"
+            }
+            JSkip
+            $c = JPeek
+            if ($c -eq ',') { $script:ji++; continue }
+            if ($c -eq '}') { $script:ji++; break }
+            Fail-Run "invalid JSON in $script:jp"
+        }
+        if (-not $seenValue) { Fail-Run "item $Name has no value" }
+        $script:names.Add($Name)
+        $script:values.Add($entryValue)
+        $script:defaults.Add([bool]$entryDefault)
     }
     function JParseObject([string]$Kind) {
         $script:ji++
@@ -238,9 +289,17 @@ function Assert-JsonText {
             JSkip
             if ((JPeek) -ne ':') { Fail-Run "invalid JSON in $script:jp" }
             $script:ji++
-            $child = 'other'
-            if ($Kind -eq 'root' -and $key -eq 'items') { $child = 'items' }
-            JParseValue $child
+            if ($Kind -eq 'root') {
+                if ($key -ne 'items') {
+                    Fail-Run "unsupported JSON in ${script:jp}: unexpected member $key"
+                }
+                $script:sawItems = $true
+                JSkip
+                if ((JPeek) -ne '{') { Fail-Run "invalid JSON in ${script:jp}: items is not an object" }
+                JParseObject 'items'
+            } elseif ($Kind -eq 'items') {
+                JParseItem $key
+            }
             JSkip
             $c = JPeek
             if ($c -eq ',') { $script:ji++; continue }
@@ -248,20 +307,13 @@ function Assert-JsonText {
             Fail-Run "invalid JSON in $script:jp"
         }
     }
-    function JParseValue([string]$Kind) {
-        JSkip
-        $c = JPeek
-        if ($c -eq '{') { JParseObject $Kind; return }
-        if ($c -eq '"') { [void](JReadString); return }
-        if ($c -eq 't' -or $c -eq 'f') { JParseBool; return }
-        Fail-Run "invalid JSON in $script:jp"
-    }
-
+    $script:sawItems = $false
     JSkip
     if ((JPeek) -ne '{') { Fail-Run "invalid JSON in $script:jp" }
     JParseObject 'root'
     JSkip
     if ($script:ji -lt $script:jn) { Fail-Run "invalid JSON in $script:jp" }
+    if (-not $script:sawItems) { Fail-Run "invalid JSON in ${script:jp}: items is missing" }
 }
 
 function Read-StdinLineBytes {
@@ -293,70 +345,6 @@ function Import-Store {
     $raw = [System.Text.Encoding]::ASCII.GetString($bytes)
     if ($raw.Trim().Length -eq 0) { Fail-Run "invalid JSON in $Path" }
     Assert-JsonText $raw $Path
-    Add-Type -AssemblyName System.Web.Extensions
-    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-    $serializer.MaxJsonLength = [int]::MaxValue
-    try {
-        $parsed = $serializer.DeserializeObject($raw)
-    } catch {
-        Fail-Run "invalid JSON in $Path"
-    }
-    if ($parsed -isnot [System.Collections.IDictionary]) {
-        Fail-Run "invalid JSON in $Path"
-    }
-    $items = $null
-    $sawItems = $false
-    foreach ($key in @($parsed.Keys)) {
-        if ([string]$key -ceq 'items') {
-            if ($sawItems) { Fail-Run "invalid JSON in $Path" }
-            $sawItems = $true
-            $items = $parsed[$key]
-        } else {
-            Fail-Run "unsupported JSON in ${Path}: unexpected member $key"
-        }
-    }
-    if (-not $sawItems -or $null -eq $items) { Fail-Run "invalid JSON in ${Path}: items is missing" }
-    if ($items -isnot [System.Collections.IDictionary]) {
-        Fail-Run "invalid JSON in ${Path}: items is not an object"
-    }
-    foreach ($entryName in @($items.Keys)) {
-        foreach ($existing in $script:names) {
-            if ($existing.Equals([string]$entryName, [System.StringComparison]::Ordinal)) {
-                Fail-Run "invalid JSON in ${Path}: duplicate item $entryName"
-            }
-        }
-        $body = $items[$entryName]
-        if ($body -isnot [System.Collections.IDictionary]) {
-            Fail-Run "item $entryName has no value"
-        }
-        $seenValue = $false
-        $seenDefault = $false
-        $entryValue = ''
-        $entryDefault = $false
-        foreach ($fieldName in @($body.Keys)) {
-            if ([string]$fieldName -ceq 'value') {
-                if ($seenValue) { Fail-Run "invalid JSON in $Path" }
-                $seenValue = $true
-                $fieldValue = $body[$fieldName]
-                if ($null -eq $fieldValue) { Fail-Run "item $entryName has no value" }
-                if ($fieldValue -isnot [string]) { Fail-Run "item $entryName value is not a string" }
-                $entryValue = [string]$fieldValue
-            } elseif ([string]$fieldName -ceq 'default') {
-                if ($seenDefault) { Fail-Run "invalid JSON in $Path" }
-                $seenDefault = $true
-                $fieldValue = $body[$fieldName]
-                if ($fieldValue -isnot [bool]) { Fail-Run "item $entryName default is not a boolean" }
-                $entryDefault = [bool]$fieldValue
-            } else {
-                Fail-Run "unsupported JSON in ${Path}: unexpected member $fieldName"
-            }
-        }
-        if (-not $seenValue) { Fail-Run "item $entryName has no value" }
-        if (-not $seenDefault) { Fail-Run "item $entryName default is not a boolean" }
-        $script:names.Add([string]$entryName)
-        $script:values.Add($entryValue)
-        $script:defaults.Add($entryDefault)
-    }
 }
 
 function Write-Store {
@@ -382,9 +370,6 @@ function Write-Store {
     [System.IO.File]::WriteAllText($tmp, $text, $utf8)
     try {
         [System.IO.File]::Copy($tmp, $Path, $true)
-    } catch {
-        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-        Fail-Run "cannot replace $Path"
     } finally {
         if (Test-Path -LiteralPath $tmp) {
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue

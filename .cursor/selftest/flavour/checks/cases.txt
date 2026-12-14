@@ -1,0 +1,9 @@
+name: ps-bad
+notafield
+exit: 0
+flavour: powershell
+
+name: bash-bad
+notafield
+exit: 0
+flavour: bash

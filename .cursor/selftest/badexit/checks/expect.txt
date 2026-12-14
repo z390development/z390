@@ -1,0 +1,2 @@
+stderr: exit not numeric
+stdout: PASS next

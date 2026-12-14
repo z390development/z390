@@ -22,6 +22,13 @@ function Trace-Run {
     }
 }
 
+function ConvertTo-CmdArg {
+    param([string]$Text)
+    if ($null -eq $Text) { $Text = '' }
+    $inner = $Text.Replace('%', '%%').Replace('"', '""')
+    return '"' + $inner + '"'
+}
+
 function ConvertTo-WindowsArg {
     param([string]$Text)
     if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
@@ -56,14 +63,23 @@ function Invoke-Gh {
     $gh = Get-Command -Name gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $gh) { Fail-Run 'gh failed to start: gh not found' }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $gh.Source
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
     $parts = New-Object System.Collections.Generic.List[string]
-    foreach ($arg in $GhArgs) { [void]$parts.Add((ConvertTo-WindowsArg $arg)) }
-    $psi.Arguments = ($parts -join ' ')
+    $ext = [IO.Path]::GetExtension($gh.Source)
+    if ($ext.Equals('.cmd', [StringComparison]::OrdinalIgnoreCase) -or $ext.Equals('.bat', [StringComparison]::OrdinalIgnoreCase)) {
+        $cmdTokens = New-Object System.Collections.Generic.List[string]
+        [void]$cmdTokens.Add((ConvertTo-CmdArg $gh.Source))
+        foreach ($arg in $GhArgs) { [void]$cmdTokens.Add((ConvertTo-CmdArg $arg)) }
+        $psi.FileName = $env:ComSpec
+        $psi.Arguments = '/d /s /c " ' + ($cmdTokens -join ' ') + ' "'
+    } else {
+        $psi.FileName = $gh.Source
+        foreach ($arg in $GhArgs) { [void]$parts.Add((ConvertTo-WindowsArg $arg)) }
+        $psi.Arguments = ($parts -join ' ')
+    }
     try {
         $proc = New-Object System.Diagnostics.Process
         $proc.StartInfo = $psi

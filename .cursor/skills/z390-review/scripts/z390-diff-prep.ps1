@@ -170,11 +170,11 @@ function Get-BraceSpan {
 function Test-RangeHit {
     param($File, [int]$Start, [int]$End)
     foreach ($hunk in $File.Hunks) {
-        if ($hunk.Count -eq 0) {
-            if ($Start -le $hunk.Start -and $hunk.Start -le $End) { return $true }
-        } else {
-            $re = $hunk.Start + $hunk.Count - 1
-            if ($Start -le $re -and $End -ge $hunk.Start) { return $true }
+        foreach ($added in $hunk.Added) {
+            if ($added.Line -ge $Start -and $added.Line -le $End) { return $true }
+        }
+        foreach ($deleted in $hunk.Deleted) {
+            if ($deleted.Line -ge $Start -and $deleted.Line -le $End) { return $true }
         }
     }
     return $false
@@ -416,11 +416,16 @@ foreach ($raw in $diffLines) {
             $start = $plus.Substring(0, $comma)
             $count = $plus.Substring($comma + 1)
         }
-        if ($start -notmatch '^[0-9]+$' -or $count -notmatch '^[0-9]+$') { continue }
+        if ($start -notmatch '^[0-9]+$' -or $count -notmatch '^[0-9]+$') {
+            $inHunk = $false
+            $hunk = $null
+            continue
+        }
         $hunk = [pscustomobject]@{
             Start = [int]$start
             Count = [int]$count
             Added = (New-Object System.Collections.Generic.List[object])
+            Deleted = (New-Object System.Collections.Generic.List[object])
         }
         $current.Hunks.Add($hunk)
         $newLine = [int]$start
@@ -433,7 +438,12 @@ foreach ($raw in $diffLines) {
         $newLine++
         continue
     }
-    if ($line.StartsWith('-') -or $line.StartsWith('\') -or $line.Length -eq 0) { continue }
+    if ($line.StartsWith('-')) {
+        if (-not $inHunk -or $null -eq $hunk) { continue }
+        $hunk.Deleted.Add([pscustomobject]@{ Line = $newLine; Text = $line.Substring(1) })
+        continue
+    }
+    if ($line.StartsWith('\') -or $line.Length -eq 0) { continue }
     if ($inHunk) { $newLine++ }
 }
 

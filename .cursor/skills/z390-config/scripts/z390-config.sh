@@ -2,6 +2,7 @@
 # Read or write one item in z390-config.json.
 
 set -e
+set -E
 export LC_ALL=C
 
 fail() {
@@ -164,6 +165,7 @@ json_escape() {
   printf '%s' "$out"
 }
 
+# Vetted as a separate routine.
 peek_ch() {
   if [ "$json_i" -ge "$json_n" ]; then
     ch=
@@ -172,6 +174,7 @@ peek_ch() {
   fi
 }
 
+# Vetted as a separate routine.
 is_ws() {
   [ "$1" = " " ] || [ "$1" = "$ws_tab" ] || [ "$1" = "$ws_lf" ] || [ "$1" = "$ws_cr" ]
 }
@@ -188,16 +191,12 @@ skip_ws() {
   ch=
 }
 
-advance() {
-  json_i=$((json_i + 1))
-}
-
 expect_ch() {
   local want=$1
   skip_ws
   peek_ch
   [ "$ch" = "$want" ] || fail "invalid JSON in $file_path"
-  advance
+  json_i=$((json_i + 1))
 }
 
 parse_string() {
@@ -205,16 +204,16 @@ parse_string() {
   tok=
   peek_ch
   [ "$ch" = '"' ] || fail "invalid JSON in $file_path"
-  advance
+  json_i=$((json_i + 1))
   while [ "$json_i" -lt "$json_n" ]; do
     c=${json:json_i:1}
-    advance
+    json_i=$((json_i + 1))
     case "$c" in
       '"') return 0 ;;
       '\')
         [ "$json_i" -lt "$json_n" ] || fail "invalid JSON in $file_path"
         esc=${json:json_i:1}
-        advance
+        json_i=$((json_i + 1))
         case "$esc" in
           '"') tok+='"' ;;
           '\') tok+='\' ;;
@@ -326,17 +325,19 @@ parse_one_item() {
     skip_ws
     peek_ch
     if [ "$ch" = "," ]; then
-      advance
+      json_i=$((json_i + 1))
       continue
     fi
     if [ "$ch" = "}" ]; then
-      advance
+      json_i=$((json_i + 1))
       break
     fi
     fail "invalid JSON in $file_path"
   done
   [ "$seen_value" -eq 1 ] || fail "item $name has no value"
-  [ "$seen_default" -eq 1 ] || fail "item $name default is not a boolean"
+  if [ "$seen_default" -eq 0 ]; then
+    def=false
+  fi
   existing=$(name_index "$name")
   [ "$existing" = "-1" ] || fail "invalid JSON in $file_path: duplicate item $name"
   item_names+=("$name")
@@ -349,7 +350,7 @@ parse_items() {
   skip_ws
   peek_ch
   if [ "$ch" = "}" ]; then
-    advance
+    json_i=$((json_i + 1))
     return 0
   fi
   while true; do
@@ -361,11 +362,11 @@ parse_items() {
     skip_ws
     peek_ch
     if [ "$ch" = "," ]; then
-      advance
+      json_i=$((json_i + 1))
       continue
     fi
     if [ "$ch" = "}" ]; then
-      advance
+      json_i=$((json_i + 1))
       break
     fi
     fail "invalid JSON in $file_path"
@@ -397,11 +398,11 @@ parse_root() {
     skip_ws
     peek_ch
     if [ "$ch" = "," ]; then
-      advance
+      json_i=$((json_i + 1))
       continue
     fi
     if [ "$ch" = "}" ]; then
-      advance
+      json_i=$((json_i + 1))
       break
     fi
     fail "invalid JSON in $file_path"
@@ -421,9 +422,6 @@ load_store() {
   fi
   if [ ! -f "$file_path" ]; then
     fail "not a file: $file_path"
-  fi
-  if [ ! -r "$file_path" ]; then
-    fail "cannot read $file_path"
   fi
   scan_od_bytes "$file_path" "$file_path"
   json=$(<"$file_path")
@@ -470,6 +468,11 @@ write_store() {
   body+='}'
   body+=$'\n'
   printf '%s' "$body" >"$tmp"
+  writable=1
+  if [ -e "$file_path" ] && [ ! -w "$file_path" ]; then
+    writable=0
+  fi
+  [ "$writable" -eq 1 ]
   mv -f "$tmp" "$file_path"
 }
 

@@ -1,0 +1,5 @@
+name: badcode
+exit: xyz
+
+name: next
+exit: 0

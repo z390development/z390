@@ -34,3 +34,5 @@ new
 {"items":{"a":{}}}
 !!!!!!!!!! bad-default
 {"items":{"a":{"value":"v","default":"no"}}}
+!!!!!!!!!! missing-default
+{"items":{"a":{"value":"v"}}}

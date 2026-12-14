@@ -31,4 +31,46 @@ done
 if [ "$found" -eq 0 ]; then
   fail "no checks"
 fi
+
+set +e
+for dir in "$root"/selftest/*/checks; do
+  if [ ! -f "$dir/expect.txt" ]; then
+    continue
+  fi
+  out=$(mktemp)
+  err=$(mktemp)
+  bash "$runner" "$dir" >"$out" 2>"$err"
+  code=$?
+  if [ "$code" -ne 8 ]; then
+    rm -f "$out" "$err"
+    fail "failed $dir"
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in
+      ''|'#'*) continue ;;
+      powershell-*) continue ;;
+    esac
+    kind=${line%%:*}
+    text=${line#*:}
+    text=${text# }
+    case "$kind" in
+      stderr|bash-stderr) hay=$(cat "$err") ;;
+      stdout|bash-stdout) hay=$(cat "$out") ;;
+      *)
+        rm -f "$out" "$err"
+        fail "failed $dir"
+        ;;
+    esac
+    case "$hay" in
+      *"$text"*) ;;
+      *)
+        rm -f "$out" "$err"
+        fail "failed $dir"
+        ;;
+    esac
+  done < "$dir/expect.txt"
+  rm -f "$out" "$err"
+done
+set -e
 exit 0

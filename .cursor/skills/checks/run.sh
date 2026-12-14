@@ -20,7 +20,8 @@ if [ "${#scripts[@]}" -eq 0 ]; then
 fi
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# A last command that returns success here drops a nonzero exit status.
+trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ]' EXIT
 fails=0
 seen=0
 
@@ -100,9 +101,11 @@ reset_case() {
   exit_code=
   stdout_exact=
   stdout_set=0
-  stdout_contains=
+  stdout_contains=()
   stderr_contains=
+  stderr_lacks=()
   stderr_prefix=
+  filled=0
   start=
   stdin_name=
   start_file=
@@ -125,13 +128,13 @@ reset_case() {
 
 run_case() {
   seen=$((seen + 1))
+  if [ "$flavour" = "powershell" ]; then
+    printf 'SKIP %s\n' "$name"
+    return
+  fi
   if [ -n "$bad_field" ]; then
     printf 'FAIL %s unknown field %s\n' "$name" "$bad_field" >&2
     fails=$((fails + 1))
-    return
-  fi
-  if [ "$flavour" = "powershell" ]; then
-    printf 'SKIP %s\n' "$name"
     return
   fi
   if [ -z "$exit_code" ]; then
@@ -139,6 +142,13 @@ run_case() {
     fails=$((fails + 1))
     return
   fi
+  case "$exit_code" in
+    *[!0-9]*)
+      printf 'FAIL %s exit not numeric\n' "$name" >&2
+      fails=$((fails + 1))
+      return
+      ;;
+  esac
   script=
   if [ -n "$script_name" ]; then
     for candidate in "${scripts[@]}"; do
@@ -162,7 +172,8 @@ run_case() {
   if path_leaves "$name" \
     || { [ -n "$start_file" ] && path_leaves "$start_file"; } \
     || { [ -n "$stdin_file" ] && path_leaves "$stdin_file"; } \
-    || { [ -n "$result_file" ] && path_leaves "$result_file"; }; then
+    || { [ -n "$result_file" ] && path_leaves "$result_file"; } \
+    || { [ -n "$diff_file" ] && path_leaves "$diff_file"; }; then
     printf 'FAIL %s path leaves the work directory\n' "$name" >&2
     fails=$((fails + 1))
     return
@@ -177,6 +188,11 @@ run_case() {
       return
     }
   elif [ -n "$start_file" ]; then
+    if [ ! -f "$checks/files/$start_file" ]; then
+      printf 'FAIL %s missing section %s\n' "$name" "$start_file" >&2
+      fails=$((fails + 1))
+      return
+    fi
     cp "$checks/files/$start_file" "$dest"
   fi
   if [ "$readonly_file" -eq 1 ] && [ -f "$dest" ]; then
@@ -253,6 +269,11 @@ EOF
       return
     }
   elif [ -n "$stdin_file" ]; then
+    if [ ! -f "$checks/files/$stdin_file" ]; then
+      printf 'FAIL %s missing section %s\n' "$name" "$stdin_file" >&2
+      fails=$((fails + 1))
+      return
+    fi
     feed="$checks/files/$stdin_file"
   fi
   if [ -n "$diff_file" ]; then
@@ -280,12 +301,17 @@ EOF
   if [ "$stdout_set" -eq 1 ] && [ "$actual_out" != "$stdout_exact" ]; then
     mismatch="$mismatch stdout [$actual_out]"
   fi
-  if [ -n "$stdout_contains" ]; then
+  for needle in "${stdout_contains[@]}"; do
     case "$actual_out" in
-      *"$stdout_contains"*) ;;
+      *"$needle"*) ;;
       *) mismatch="$mismatch stdout-contains" ;;
     esac
-  fi
+  done
+  for needle in "${stderr_lacks[@]}"; do
+    case "$actual_err" in
+      *"$needle"*) mismatch="$mismatch stderr-lacks" ;;
+    esac
+  done
   if [ -n "$stderr_contains" ]; then
     case "$actual_err" in
       *"$stderr_contains"*) ;;
@@ -347,6 +373,9 @@ while IFS= read -r line || [ -n "$line" ]; do
     ''|'#'*)
       if [ -n "$name" ]; then
         run_case
+      elif [ "$filled" -eq 1 ]; then
+        printf '%s\n' 'z390-checks: case missing name' >&2
+        exit 8
       fi
       reset_case
       continue
@@ -356,11 +385,12 @@ while IFS= read -r line || [ -n "$line" ]; do
   val=${line#*:}
   val=${val# }
   case "$key" in
-    name) name=$val ;;
-    args) args=$val ;;
-    exit) exit_code=$val ;;
-    stdout) stdout_exact=$val; stdout_set=1 ;;
-    stdout-contains) stdout_contains=$val ;;
+    name) name=$val; filled=1 ;;
+    args) args=$val; filled=1 ;;
+    exit) exit_code=$val; filled=1 ;;
+    stdout) stdout_exact=$val; stdout_set=1; filled=1 ;;
+    stdout-contains) stdout_contains+=("$val"); filled=1 ;;
+    stderr-lacks) stderr_lacks+=("$val"); filled=1 ;;
     stderr-contains) stderr_contains=$val ;;
     stderr-prefix) stderr_prefix=$val ;;
     start) start=$val ;;
@@ -383,9 +413,13 @@ while IFS= read -r line || [ -n "$line" ]; do
       bad_field=$key
       ;;
   esac
+  filled=1
 done < "$checks/cases.txt"
 if [ -n "$name" ]; then
   run_case
+elif [ "$filled" -eq 1 ]; then
+  printf '%s\n' 'z390-checks: case missing name' >&2
+  exit 8
 fi
 
 if [ "$seen" -eq 0 ]; then

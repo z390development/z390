@@ -1,0 +1,1 @@
+stderr: missing section no-such-file.dat

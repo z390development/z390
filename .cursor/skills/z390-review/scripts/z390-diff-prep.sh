@@ -43,6 +43,8 @@ add_slot=()
 add_hunk=()
 add_line=()
 add_text=()
+del_slot=()
+del_line=()
 
 drop_path() {
   local base
@@ -128,10 +130,18 @@ parse_diff() {
           count=${plus#*,}
         fi
         case "$start" in
-          ''|*[!0-9]*) continue ;;
+          ''|*[!0-9]*)
+            in_hunk=0
+            current_hunk=-1
+            continue
+            ;;
         esac
         case "$count" in
-          ''|*[!0-9]*) continue ;;
+          ''|*[!0-9]*)
+            in_hunk=0
+            current_hunk=-1
+            continue
+            ;;
         esac
         hunk_slot+=("$slot")
         hunk_start+=("$start")
@@ -151,6 +161,11 @@ parse_diff() {
         new_line=$((new_line + 1))
         ;;
       '-'*)
+        if [ "$in_hunk" -ne 1 ] || [ "$current_hunk" -lt 0 ]; then
+          continue
+        fi
+        del_slot+=("$slot")
+        del_line+=("$new_line")
         ;;
       '\'*)
         ;;
@@ -324,24 +339,26 @@ brace_span() {
 }
 
 range_hits() {
-  local s=$1 e=$2 h rs rc re
-  h=0
-  while [ "$h" -lt "${#hunk_slot[@]}" ]; do
-    if [ "${hunk_slot[$h]}" -eq "$slot" ]; then
-      rs=${hunk_start[$h]}
-      rc=${hunk_count[$h]}
-      if [ "$rc" -eq 0 ]; then
-        if [ "$s" -le "$rs" ] && [ "$rs" -le "$e" ]; then
-          return 0
-        fi
-      else
-        re=$((rs + rc - 1))
-        if [ "$s" -le "$re" ] && [ "$e" -ge "$rs" ]; then
-          return 0
-        fi
+  local s=$1 e=$2 i line
+  i=0
+  while [ "$i" -lt "${#add_line[@]}" ]; do
+    if [ "${add_slot[$i]}" -eq "$slot" ]; then
+      line=${add_line[$i]}
+      if [ "$line" -ge "$s" ] && [ "$line" -le "$e" ]; then
+        return 0
       fi
     fi
-    h=$((h + 1))
+    i=$((i + 1))
+  done
+  i=0
+  while [ "$i" -lt "${#del_line[@]}" ]; do
+    if [ "${del_slot[$i]}" -eq "$slot" ]; then
+      line=${del_line[$i]}
+      if [ "$line" -ge "$s" ] && [ "$line" -le "$e" ]; then
+        return 0
+      fi
+    fi
+    i=$((i + 1))
   done
   return 1
 }

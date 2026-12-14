@@ -84,7 +84,7 @@ name: bad-mode
 script: z390-findings-manager
 args: --repo owner/repo --pr 1 --comment-id 9
 exit: 8
-stderr-contains: unusable arguments
+stderr-contains: add --body-file to create
 
 name: java-method
 script: z390-diff-prep
@@ -97,47 +97,56 @@ script: z390-diff-prep
 diff-file: method.diff
 exit: 0
 stdout-contains: int add(int a, int b)
+stdout-contains: return a + b + 1
 
 name: bash-function
 script: z390-diff-prep
 diff-file: greet.diff
 exit: 0
 stdout-contains: greet()
+stdout-contains: echo hi
 
 name: powershell-function
 script: z390-diff-prep
 diff-file: greetps.diff
 exit: 0
 stdout-contains: function Greet
+stdout-contains: Write-Output hi
 
 name: assembler-hunk
 script: z390-diff-prep
 diff-file: sample.diff
 exit: 0
+stdout-contains: kind: hunk
 stdout-contains: LA 1,1
 
 name: outside-hunk
 script: z390-diff-prep
 diff-file: field.diff
 exit: 0
+stdout-contains: kind: hunk
 stdout-contains: /*added*/
 
 name: no-brace
 script: z390-diff-prep
 diff-file: bare.diff
 exit: 0
+stdout-contains: kind: function
 stdout-contains: name: bare
+stdout-contains: echo hi
 
 name: bash-dir
 script: z390-diff-prep
 diff-file: bashdir.diff
 exit: 0
 stdout-contains: tool()
+stdout-contains: echo go
 
 name: extless-hunk
 script: z390-diff-prep
 diff-file: extless.diff
 exit: 0
+stdout-contains: kind: hunk
 stdout-contains: echo go
 
 name: dropped
@@ -163,7 +172,7 @@ name: missing-diff
 script: z390-diff-prep
 args: --diff-file z390-diff-prep-no-such-file
 exit: 8
-stderr-contains: z390-diff-prep:
+stderr-contains: diff file cannot be read
 
 name: gh-quotes
 script: z390-findings-manager
@@ -207,7 +216,7 @@ name: bash-case
 script: z390-findings-manager
 args: --REPO owner/repo --PR 1
 exit: 8
-stderr-contains: unusable arguments
+stderr-contains: unusable arguments: --REPO
 flavour: bash
 
 name: ps-tron
@@ -225,7 +234,7 @@ name: bash-tron
 script: z390-findings-manager
 args: tron --repo owner/repo --pr 1
 exit: 8
-stderr-contains: unusable arguments
+stderr-contains: unusable arguments: tron
 flavour: bash
 
 name: prep-ps-case
@@ -241,7 +250,7 @@ script: z390-diff-prep
 args: TRON
 diff-file: empty.diff
 exit: 8
-stderr-contains: unusable arguments
+stderr-contains: unusable arguments: TRON
 flavour: bash
 
 name: prep-ps-tron
@@ -257,5 +266,61 @@ script: z390-diff-prep
 args: tron
 diff-file: empty.diff
 exit: 8
-stderr-contains: unusable arguments
+stderr-contains: unusable arguments: tron
+flavour: bash
+
+name: gh-spaces
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment list
+gh-exit: 0
+gh-stdout:    
+gh-stderr: warn-from-gh
+
+name: bad-hunk
+script: z390-diff-prep
+diff-file: badhunk.diff
+exit: 0
+stdout:
+
+name: deletion
+script: z390-diff-prep
+diff-file: cut.diff
+exit: 0
+stdout-contains: kind: method
+stdout-contains: name: run
+
+name: fm-ps-troff
+script: z390-findings-manager
+args: tron troff --repo owner/repo --pr 1
+exit: 0
+stdout: []
+stderr-lacks: z390-findings-manager: trace
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: fm-bash-troff
+script: z390-findings-manager
+args: troff --repo owner/repo --pr 1
+exit: 8
+stderr-contains: unusable arguments: troff
+flavour: bash
+
+name: prep-ps-troff
+script: z390-diff-prep
+args: tron troff
+diff-file: sample.diff
+exit: 0
+stderr-lacks: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-troff
+script: z390-diff-prep
+args: troff
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments: troff
 flavour: bash

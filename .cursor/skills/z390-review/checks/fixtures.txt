@@ -83,6 +83,27 @@ diff --git a/files/skip.binary.dat b/files/skip.binary.dat
 +++ b/files/skip.binary.dat
 @@ -0,0 +1,1 @@
 +data
+!!!!!!!!!! files/badhunk.diff
+diff --git a/notes.txt b/notes.txt
+--- a/notes.txt
++++ b/notes.txt
+@@ -1,1 +1,1 @@
+ unchanged
+@@ -x +y @@
++SHOULD_NOT_APPEAR
+!!!!!!!!!! files/cut.diff
+diff --git a/files/Cut.java b/files/Cut.java
+--- a/files/Cut.java
++++ b/files/Cut.java
+@@ -2,3 +2,2 @@
+     void run() {
+-        return;
+     }
+!!!!!!!!!! files/Cut.java
+class Cut {
+    void run() {
+    }
+}
 !!!!!!!!!! files/empty.diff
 
 !!!!!!!!!! files/dotdot.diff
