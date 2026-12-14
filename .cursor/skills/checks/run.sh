@@ -24,20 +24,59 @@ trap 'rm -rf "$work"' EXIT
 fails=0
 seen=0
 
-section_line() {
-  local want=$1 line found=0
-  found=0
+section_body() {
+  local want=$1 line capturing=0
   while IFS= read -r line || [ -n "$line" ]; do
-    if [ "$found" -eq 1 ]; then
-      printf '%s\n' "$line"
-      return 0
-    fi
-    if [ "$line" = "--- $want ---" ]; then
-      found=1
-    fi
+    case "$line" in
+      '!!!!!!!!!! '*)
+        if [ "$capturing" -eq 1 ]; then
+          return 0
+        fi
+        if [ "$line" = "!!!!!!!!!! $want" ]; then
+          capturing=1
+        fi
+        ;;
+      *)
+        if [ "$capturing" -eq 1 ]; then
+          printf '%s\n' "$line"
+        fi
+        ;;
+    esac
   done < "$checks/fixtures.txt"
+  if [ "$capturing" -eq 1 ]; then
+    return 0
+  fi
   return 1
 }
+
+materialize_tree() {
+  local root=$1 line id capturing=0
+  if [ ! -f "$checks/fixtures.txt" ]; then
+    return 0
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '!!!!!!!!!! '*)
+        capturing=0
+        id=${line#!!!!!!!!!! }
+        case "$id" in
+          */*)
+            mkdir -p "$root/$(dirname "$id")"
+            : > "$root/$id"
+            capturing=1
+            ;;
+        esac
+        ;;
+      *)
+        if [ "$capturing" -eq 1 ]; then
+          printf '%s\n' "$line" >> "$root/$id"
+        fi
+        ;;
+    esac
+  done < "$checks/fixtures.txt"
+}
+
+materialize_tree "$work"
 
 reset_case() {
   name=
@@ -107,7 +146,7 @@ run_case() {
   dest="$work/${name}.json"
   rm -f "$dest"
   if [ -n "$start" ]; then
-    section_line "$start" >"$dest" || {
+    section_body "$start" >"$dest" || {
       printf 'FAIL %s missing section %s\n' "$name" "$start" >&2
       fails=$((fails + 1))
       return
@@ -146,7 +185,7 @@ EOF
   cmd=("$script" "${arg_array[@]}")
   if [ -n "$body_name" ]; then
     body_path="$work/${name}.body"
-    section_line "$body_name" >"$body_path" || {
+    section_body "$body_name" >"$body_path" || {
       printf 'FAIL %s missing section %s\n' "$name" "$body_name" >&2
       fails=$((fails + 1))
       return
@@ -157,14 +196,19 @@ EOF
     cmd+=(--file "$dest")
   fi
   if [ -n "$diff_file" ]; then
-    cmd+=(--diff-file "$checks/files/$diff_file")
+    if [ ! -f "$work/files/$diff_file" ]; then
+      printf 'FAIL %s missing section %s\n' "$name" "files/$diff_file" >&2
+      fails=$((fails + 1))
+      return
+    fi
+    cmd+=(--diff-file "$work/files/$diff_file")
   fi
   out="$work/${name}.out"
   err="$work/${name}.err"
   feed=
   if [ -n "$stdin_name" ]; then
     feed="$work/${name}.stdin"
-    section_line "$stdin_name" >"$feed" || {
+    section_body "$stdin_name" >"$feed" || {
       printf 'FAIL %s missing section %s\n' "$name" "$stdin_name" >&2
       fails=$((fails + 1))
       return
@@ -174,9 +218,9 @@ EOF
   fi
   if [ -n "$diff_file" ]; then
     if [ -n "$feed" ]; then
-      ( cd "$checks" && "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
+      ( cd "$work" && "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
     else
-      ( cd "$checks" && "${cmd[@]}" ) >"$out" 2>"$err"
+      ( cd "$work" && "${cmd[@]}" ) >"$out" 2>"$err"
     fi
   elif [ -n "$feed" ]; then
     "${cmd[@]}" < "$feed" >"$out" 2>"$err"

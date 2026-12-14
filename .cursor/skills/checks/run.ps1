@@ -69,18 +69,59 @@ function Read-Cases {
     return ,$cases
 }
 
-function Get-FixtureLine {
+function Get-FixtureBody {
     param([string]$Name)
     $path = Join-Path $checks 'fixtures.txt'
     $lines = [IO.File]::ReadAllLines($path)
-    $want = "--- $Name ---"
-    for ($i = 0; $i -lt $lines.Length; $i++) {
-        if ($lines[$i] -ceq $want) {
-            if (($i + 1) -ge $lines.Length) { return $null }
-            return $lines[$i + 1]
+    $want = "!!!!!!!!!! $Name"
+    $capturing = $false
+    $found = $false
+    $buf = New-Object System.Text.StringBuilder
+    foreach ($line in $lines) {
+        if ($line.StartsWith('!!!!!!!!!! ')) {
+            if ($capturing) { return $buf.ToString() }
+            if ($line -ceq $want) {
+                $capturing = $true
+                $found = $true
+            }
+            continue
+        }
+        if ($capturing) {
+            [void]$buf.Append($line)
+            [void]$buf.Append("`n")
         }
     }
+    if ($found) { return $buf.ToString() }
     return $null
+}
+
+function Write-PathSections {
+    param([string]$Root)
+    $path = Join-Path $checks 'fixtures.txt'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $lines = [IO.File]::ReadAllLines($path)
+    $id = $null
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    foreach ($line in $lines) {
+        if ($line.StartsWith('!!!!!!!!!! ')) {
+            $id = $null
+            $name = $line.Substring(11)
+            if ($name.Contains('/')) {
+                $id = $name
+                $dest = Join-Path $Root ($name -replace '/','\')
+                $parent = Split-Path -Parent $dest
+                if (-not (Test-Path -LiteralPath $parent)) {
+                    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+                }
+                [IO.File]::WriteAllText($dest, '', $utf8)
+            }
+            continue
+        }
+        if ($null -ne $id) {
+            $dest = Join-Path $Root ($id -replace '/','\')
+            [IO.File]::AppendAllText($dest, $line + "`n", $utf8)
+        }
+    }
 }
 
 try {
@@ -88,6 +129,7 @@ try {
     if (-not (Test-Path -LiteralPath $caseFile)) { Fail-Run 'no cases' }
     $cases = Read-Cases $caseFile
     if ($null -eq $cases) { Fail-Run 'unreadable cases' }
+    Write-PathSections $work
     foreach ($map in @($cases)) {
         $seen++
         if (-not $map.ContainsKey('name')) {
@@ -136,13 +178,13 @@ try {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
         $utf8 = New-Object System.Text.UTF8Encoding $false
         if ($map.ContainsKey('start')) {
-            $line = Get-FixtureLine $map['start']
-            if ($null -eq $line) {
+            $body = Get-FixtureBody $map['start']
+            if ($null -eq $body) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['start'])")
                 $failed++
                 continue
             }
-            [IO.File]::WriteAllText($dest, $line + "`n", $utf8)
+            [IO.File]::WriteAllText($dest, $body, $utf8)
         } elseif ($map.ContainsKey('start-file')) {
             [IO.File]::Copy((Join-Path $checks (Join-Path 'files' $map['start-file'])), $dest)
         }
@@ -170,19 +212,25 @@ try {
             $argList = @($map['args'].Split(' '))
         }
         if ($map.ContainsKey('body')) {
-            $bodyLine = Get-FixtureLine $map['body']
-            if ($null -eq $bodyLine) {
+            $bodyText = Get-FixtureBody $map['body']
+            if ($null -eq $bodyText) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['body'])")
                 $failed++
                 continue
             }
             $bodyPath = Join-Path $work "$name.body"
-            [IO.File]::WriteAllText($bodyPath, $bodyLine + "`n", $utf8)
+            [IO.File]::WriteAllText($bodyPath, $bodyText, $utf8)
             $argList += @('--body-file', $bodyPath)
         }
         if ($base -eq 'z390-config') { $argList += @('--file', $dest) }
         if ($map.ContainsKey('diff-file')) {
-            $argList += @('--diff-file', (Join-Path $checks (Join-Path 'files' $map['diff-file'])))
+            $diffPath = Join-Path $work (Join-Path 'files' $map['diff-file'])
+            if (-not (Test-Path -LiteralPath $diffPath -PathType Leaf)) {
+                [Console]::Error.WriteLine("FAIL $name missing section files/$($map['diff-file'])")
+                $failed++
+                continue
+            }
+            $argList += @('--diff-file', $diffPath)
         }
         $outFile = Join-Path $work "$name.out"
         $errFile = Join-Path $work "$name.err"
@@ -197,14 +245,14 @@ try {
         }
         $feed = $null
         if ($map.ContainsKey('stdin')) {
-            $line = Get-FixtureLine $map['stdin']
-            if ($null -eq $line) {
+            $stdinBody = Get-FixtureBody $map['stdin']
+            if ($null -eq $stdinBody) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['stdin'])")
                 $failed++
                 continue
             }
             $feed = Join-Path $work "$name.stdin"
-            [IO.File]::WriteAllText($feed, $line + "`n", $utf8)
+            [IO.File]::WriteAllText($feed, $stdinBody, $utf8)
         } elseif ($map.ContainsKey('stdin-file')) {
             $feed = Join-Path $checks (Join-Path 'files' $map['stdin-file'])
         }
@@ -212,7 +260,7 @@ try {
             $startInfo['RedirectStandardInput'] = $feed
         }
         if ($map.ContainsKey('diff-file')) {
-            $startInfo['WorkingDirectory'] = $checks
+            $startInfo['WorkingDirectory'] = $work
         }
         $proc = Start-Process @startInfo
         $rc = $proc.ExitCode

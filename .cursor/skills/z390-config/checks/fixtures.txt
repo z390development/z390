@@ -1,36 +1,36 @@
---- dup-item ---
+!!!!!!!!!! dup-item
 {"items":{"a":{"value":"1","default":false},"a":{"value":"2","default":true}}}
---- dup-field ---
+!!!!!!!!!! dup-field
 {"items":{"a":{"value":"1","value":"2","default":false}}}
---- quote ---
+!!!!!!!!!! quote
 {"items":{"a":{"value":"say \"hi\"","default":false}}}
---- literal-u ---
+!!!!!!!!!! literal-u
 {"items":{"a":{"value":"\\u00e9","default":false}}}
---- u0041 ---
+!!!!!!!!!! u0041
 {"items":{"a":{"value":"\u0041","default":false}}}
---- uesc ---
+!!!!!!!!!! uesc
 {"items":{"a":{"value":"\u00e9","default":false}}}
---- backspace ---
+!!!!!!!!!! backspace
 {"items":{"a":{"value":"\b","default":false}}}
---- readonly-start ---
+!!!!!!!!!! readonly-start
 {"items":{}}
---- readonly-stdin ---
+!!!!!!!!!! readonly-stdin
 z
---- get-default ---
+!!!!!!!!!! get-default
 {"items":{"a":{"value":"v","default":true}}}
---- get-empty ---
+!!!!!!!!!! get-empty
 {"items":{"a":{"value":"","default":false}}}
---- set-default-yes ---
+!!!!!!!!!! set-default-yes
 v
---- set-empty ---
+!!!!!!!!!! set-empty
 
---- set-replace ---
+!!!!!!!!!! set-replace
 new
---- set-replace-start ---
+!!!!!!!!!! set-replace-start
 {"items":{"a":{"value":"old","default":false}}}
---- item-case ---
+!!!!!!!!!! item-case
 {"items":{"A":{"value":"v","default":false}}}
---- no-value ---
+!!!!!!!!!! no-value
 {"items":{"a":{}}}
---- bad-default ---
+!!!!!!!!!! bad-default
 {"items":{"a":{"value":"v","default":"no"}}}

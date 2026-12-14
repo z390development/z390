@@ -35,9 +35,9 @@ Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. `t
 
 ## Regression cases
 
-One runner pair serves every such script: `skills/checks/run.sh` and `skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner. When that directory's skill has more than one script, each case names the script with `script:`. A case that omits `script:` uses the only script. `diff-file:` names a file under `files/`. The runner passes it as `--diff-file` and runs that case from the checks directory.
+One runner pair serves every such script: `skills/checks/run.sh` and `skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner. When that directory's skill has more than one script, each case names the script with `script:`. A case that omits `script:` uses the only script.
 
-`cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. `fixtures.txt` holds the plain-text fixtures that can share one file. A line `--- NAME ---` starts a section, and the next line is the fixture. `start:` and `stdin:` name a section. `body:` names a section that the runner passes as `--body-file`. Exact-byte fixtures stay under `files/` with a `*.binary.*` name. `start-file:` and `stdin-file:` name one of those files. `cases.txt` and `fixtures.txt` stay text with LF. The z390 skill states the fields, the file results, and why those seven fixtures stay separate.
+`cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The z390 skill states the section marker, the file results, and which files stay separate.
 
 `run.sh` runs the bash cases in one checks directory. `run.ps1` runs the PowerShell cases in that directory. A case may name one flavour. When it does, only that flavour runs it. The runner exits 0 only when every case it runs matches. An expected exit of 8 is a pass when the case expects 8.
 
