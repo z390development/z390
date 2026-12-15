@@ -18,6 +18,7 @@ call bat\asmlg %z_TraceMode% tests\testins2  trace sysmac(mac) noloadhigh       
 call bat\asmlg %z_TraceMode% tests\testins3  trace sysmac(mac) noloadhigh                     || goto error
 call bat\asmlg %z_TraceMode% tests\testins4  trace sysmac(mac) noloadhigh                     || goto error
 call bat\asmlg %z_TraceMode% tests\testins5  trace sysmac(mac) noloadhigh optable(z390)       || goto error
+call bat\asmlg %z_TraceMode% tests\testins6  trace sysmac(mac) noloadhigh optable(z390)       || goto error
 call bat\asmlg %z_TraceMode% tests\testdfp1  trace sysmac(mac) noloadhigh optable(z390)       || goto error
 call bat\asmlg %z_TraceMode% tests\testdfp2  trace sysmac(mac) noloadhigh optable(z390)       || goto error
 call bat\asmlg %z_TraceMode% tests\testlits  trace sysmac(mac) noloadhigh optable(z390)       || goto error

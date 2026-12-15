@@ -15,6 +15,7 @@ bash/asmlg tests/TESTINS2 trace noloadhigh $sysmac
 bash/asmlg tests/TESTINS3 trace noloadhigh $sysmac
 bash/asmlg tests/TESTINS4 trace noloadhigh $sysmac
 bash/asmlg tests/TESTINS5 trace noloadhigh $sysmac $optable
+bash/asmlg tests/TESTINS6 trace noloadhigh $sysmac $optable
 bash/asmlg tests/TESTDFP1 trace noloadhigh $sysmac $optable
 bash/asmlg tests/TESTDFP2 trace noloadhigh $sysmac $optable
 bash/asmlg tests/TESTLITS trace noloadhigh $sysmac
