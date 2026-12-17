@@ -90,13 +90,15 @@ A change records its maintenance log as the z390 skill describes, for a new file
 
 ## Lens 2: Programmer and maintenance documentation
 
-All changed code must be adequately provisioned with maintenance documentation. Javadoc comments need to be complete, correct, and current.
+All changed code must be adequately provisioned with maintenance documentation.
 
-Most variables currently have no meaningful Javadoc comment. A variable that is used or touched in the change must have its comment updated to carry meaningful information about that variable.
+Most variables currently have no meaningful Javadoc comment. A Java variable that is used or touched in the change has its Javadoc added or edited so that it follows the comment rule in the z390 skill.
 
 The build runs the linter configured by `src/checkstyle.xml`. This lens does not repeat that check.
 
 A Java comment follows the Java comments rule in the z390 skill. A comment that breaks it fails this lens.
+
+A comment the change adds or edits follows the comment rule in the z390 skill. A comment that is incomplete, incorrect, or out of date, or that does not match the code it documents, fails this lens. A comment the change does not touch does not fail for this rule.
 
 A new or changed routine, function, or method that lacks the header comment in the z390 skill fails this lens. A new or changed block in a large routine that lacks the leading comment fails this lens. A new or changed data area that lacks the header stating the function of the data fails this lens. A new or changed script variable that has no comment at its declaration and none in the header of the routine where it is used fails this lens. A routine, a block, a data area, or a script variable the change does not touch does not fail for this rule. A groovy routine is judged as a script. A Javadoc header on groovy, or a maintenance log on groovy, fails this lens.
 
