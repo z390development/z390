@@ -168,11 +168,29 @@ Java, macros, copy members, assembler, and COBOL record a change in a maintenanc
 - **Macros, copy members, and assembler.** The change log uses a `.*` line such as `.* 05/31/24 #500 BRAS not supported when optable DOS is used`. A changed line in an existing file carries `#500` in its comment field.
 - **COBOL.** The change log is a `*` comment in the indicator area, such as `      * Repro for issue #825 - SEARCH not generating AT END label.` A COBOL statement has no end-of-line comment field, so a changed line in an existing file carries the issue number on its own `*` comment in the indicator area.
 
+A script does not record a change in a maintenance log. Groovy is a script for this rule.
+
 ### Java comments
 
 `src/checkstyle.xml` configures the linter. A comment that is not Javadoc must not begin with `/**`. The linter classifies that opening as Javadoc. A maintenance banner is a block comment, not Javadoc.
 
 A change to Java code keeps the Javadoc in sync with that code. A changed Javadoc comment matches the actual code it documents.
+
+### Routine comments
+
+Every routine, function, or method has a header comment. The header states its purpose, functional where it can and technical where that clarifies, its inputs and outputs, its side effects, and a high-level overview of how it achieves its result. Side effects include global variables and I/O. When there are no inputs, outputs, or side effects, the header says so.
+
+A large routine that has multiple blocks of logic has a short comment at the start of each block. That comment links the block to the overview in the header and adds the detail a reader needs for that block.
+
+A data area has a header comment that states the function of the data. A data area is a 01-level or 77-level declaration in COBOL, or a DSECT in assembler. The comment uses that language's comment form.
+
+The header uses the comment form of that language. A Java method header is Javadoc, so it begins with `/**`. A comment that is not Javadoc must not begin with `/**`. A maintenance banner is a block comment. A changed Javadoc matches the code it documents. A comment in assembler, a macro, or an assembler copy member starts with `.*` or `*` as appropriate. A COBOL header, including a comment in a COBOL copy member, is a `*` comment in the indicator area. A `.BAT` header uses `rem`. A bash or PowerShell header uses `#`.
+
+These requirements also apply to scripts: `.BAT`, bash, and the PowerShell scripts paired with them. For these rules, groovy is a script language. A groovy routine takes the script header and the script block comment. It does not take a Javadoc header, and it does not record a maintenance log.
+
+In a scripted language, a variable is commented where it is declared, or its comment is in the header of the routine where it is used. One of those two places is enough. The scripted languages are `.BAT`, bash, PowerShell, and groovy.
+
+They apply to a routine the change adds and to a routine whose lines the change edits. In a large routine, they apply to a block the change adds or edits. They apply to a data area the change adds and to a data area whose lines the change edits. They apply to a script variable the change adds and to a script variable whose declaration or uses the change edits. A routine, a block, a data area, or a script variable the change does not touch stays as it stands, including one that does not meet this rule.
 
 ### Diagnostics
 
