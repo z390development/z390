@@ -15,5 +15,5 @@ z390test/gradlew   text eol=lf
 **/*.[bB][iI][nN][aA][rR][yY].* -text
 
 # Skill case catalogs and plain-text fixtures are LF so the bash runner does not keep a CR
-.cursor/skills/**/checks/cases.txt    text eol=lf
-.cursor/skills/**/checks/fixtures.txt text eol=lf
+.agents/skills/**/checks/cases.txt    text eol=lf
+.agents/skills/**/checks/fixtures.txt text eol=lf

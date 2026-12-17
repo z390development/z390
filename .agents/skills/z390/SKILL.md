@@ -44,7 +44,7 @@ A skill does not name a specific fork.
 
 A skill does not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception.
 
-A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel.
+A skill runs a test only when that test is needed. When more than one test is needed, and those tests can run together, the skill runs them in parallel. `runchecks.sh` and `runchecks.ps1` are the exception that runs the skill checks one after another.
 
 ## Clones
 
@@ -64,7 +64,7 @@ Use the string z390-config returns. Do not search parent directories, sibling fo
 
 After the path is known, resolve names inside that clone from that path. Do not treat those names as paths in a different clone.
 
-Suite layout and zCobol adaptations for the NIST suite are in `.cursor/skills/nist/SKILL.md`.
+Suite layout and zCobol adaptations for the NIST suite are in `.agents/skills/nist/SKILL.md`.
 
 Run `build.sh` or `BUILD.BAT` from the root of the checkout in use. Pick the script that matches the shell.
 
@@ -298,9 +298,9 @@ Groovy scripts that define the full automated regression test suite live under:
 
 The bat and bash test collections duplicate the groovy suite.
 
-The regression test requirement applies to the z390 codebase. Scripts associated with an LLM-based tool have their own regression suite. It is separate from the groovy suite under `z390test/` and from the bat and bash collections that duplicate that suite.
+The regression test requirement applies to the z390 codebase. Scripts associated with an LLM-based tool have their own regression suite. It is separate from the groovy suite under `z390test/`, from the bat and bash collections that duplicate that suite, and from the `.RT` facility.
 
-The suite is implemented alongside the scripts. One runner pair serves every such script: `.cursor/skills/checks/run.sh` and `.cursor/skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
+The suite is implemented alongside the scripts. One runner pair serves every such script: `.agents/skills/checks/run.sh` and `.agents/skills/checks/run.ps1`. They stay the runner pair. Each script has one `checks` directory. The runner takes that directory. A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
 
 `cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The list is not JSON. A case has the argument list, an optional stdin fixture, an optional starting file, the expected exit code, the expected stdout, the expected stderr text, and the required file result: unchanged, not created, or matching a saved result. When the skill has more than one script, the case names the script with `script:`. A case that omits `script:` uses the only script in that directory. `cases.txt` is the case list. It is not test data.
 

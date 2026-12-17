@@ -19,7 +19,7 @@ Ask one blocking question, then wait.
 
 Stay inside the request. Do not add work the specification, the plan, or the review assignment did not ask for.
 
-The z390 skill is `.cursor/skills/z390/SKILL.md` in the clone that contains this skill. That file is the reference. A personal copy is not the source. A copy in another checkout is not the source.
+The z390 skill is `.agents/skills/z390/SKILL.md` in the clone that contains this skill. That file is the reference. A personal copy is not the source. A copy in another checkout is not the source.
 
 ## Agent mode
 
