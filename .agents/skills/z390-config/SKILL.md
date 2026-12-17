@@ -3,10 +3,10 @@ name: z390-config
 description: >-
   Stores and retrieves one string for a named data item in the JSON file
   beside this skill. Returns a stored default without asking. When the item
-  is absent, or stored without a default, asks the caller's question, then
-  asks whether to store the answer and whether that stored answer is the
-  default. Use when a caller requests a data item from z390-config, or when
-  the user mentions z390-config.
+  is absent, or stored without a default, asks the caller's question. After
+  a fresh value, asks once whether to store it as the default, store it as a
+  non-default, or leave it unstored. Use when a caller requests a data item
+  from z390-config, or when the user mentions z390-config.
 ---
 
 # z390-config
@@ -15,7 +15,7 @@ description: >-
 
 A caller passes a data item name and the question text to ask when this skill must ask. The name is an exact, case-sensitive string. This skill returns one string to the caller, or it stops on an error.
 
-On the request where the analyst answers, that answer is what the caller receives. Storing it, and marking it as the default, are separate later steps. A caller may still confirm a returned default. That confirmation is the caller's own instruction and is outside this skill.
+On the request where the analyst answers, that answer is what the caller receives. When that answer is a fresh value, one later question chooses `default`, `non-default`, or `no`. A caller may still confirm a returned default. That confirmation is the caller's own instruction and is outside this skill.
 
 ## Store
 
@@ -47,17 +47,18 @@ This skill asks one question, then waits. Silence is not an answer. A Yes answer
 Run `get` for the data item name.
 
 - When `get` reports the item stored and `"default": true`, return that value. Do not ask.
-- When `get` reports the item absent, ask the caller's question. The reply is the value for this request.
-- When `get` reports the item stored and `"default": false`, ask the caller's question and include the stored value in that question. The question message is the caller's question text, a new line, then `Stored value: ` and the stored value. The shown text is not the answer. The reply is the value for this request.
+- When `get` reports the item absent, ask the caller's question. The reply is a fresh value.
+- When `get` reports the item stored and `"default": false`, ask the caller's question and include the stored value in that question. The question message is the caller's question text, a new line, then `Stored value: ` and the stored value. The shown text is not the answer. A reply equal to the stored value is that looked-up value: return it, leave the file unchanged, and do not ask to store. A reply that is not the stored value is a fresh value.
 
 The value question accepts the reply as the string. Yes and No have no special meaning on that question.
 
-Then ask `Store this value?` The answer is Yes or No. A reply other than Yes or No is not an answer; ask that question again.
+After a fresh value, and only then, ask `Store this value as the default, as a non-default, or not at all?` The answer is `default`, `non-default`, or `no`. A reply other than those three is not an answer; ask that question again.
 
-- **No:** leave the file unchanged. Return the reply.
-- **Yes:** ask `Set this value as the default?` The answer is Yes or No. A reply other than Yes or No is not an answer; ask that question again. Write this reply as the one stored value for that item. Yes marks it the default. No stores it with the default unset. Return the reply.
+- **`default`:** write the fresh value with `set --item NAME --default yes`. Return the fresh value.
+- **`non-default`:** write the fresh value with `set --item NAME --default no`. Return the fresh value.
+- **`no`:** leave the file unchanged. Return the fresh value.
 
-A later Yes to store replaces that one value.
+A later `default` or `non-default` replaces that one stored value.
 
 ## Scripts
 
