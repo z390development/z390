@@ -166,3 +166,20 @@ diff --git a/out.sh b/out.sh
 +++ \\server\share\file.sh
 @@ -1,0 +1,1 @@
 +echo hi
+!!!!!!!!!! files/copy.diff
+diff --git a/files/Copy.java b/files/Copy.java
+--- a/files/Copy.java
++++ b/files/Copy.java
+@@ -7,1 +7,1 @@
+-        return a + b;
++        return a + b + 1;
+!!!!!!!!!! files/Copy.java
+/*
+z390
+Copyright (C) 2021 z390 Assembler LLC
+*/
+class Copy {
+    int add(int a, int b) {
+        return a + b + 1;
+    }
+}

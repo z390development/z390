@@ -99,6 +99,14 @@ exit: 0
 stdout-contains: int add(int a, int b)
 stdout-contains: return a + b + 1
 
+name: copyright-header
+script: z390-diff-prep
+diff-file: copy.diff
+exit: 0
+stdout-contains: name: add
+stdout-contains: return a + b + 1
+stdout-lacks: name: Copyright
+
 name: bash-function
 script: z390-diff-prep
 diff-file: greet.diff

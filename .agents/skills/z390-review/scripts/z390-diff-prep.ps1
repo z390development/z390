@@ -70,6 +70,29 @@ function Get-JavaName {
         if ($word -ceq $name) { return $null }
     }
     if (-not [regex]::IsMatch($name, '^[A-Za-z_][A-Za-z0-9_]*$')) { return $null }
+    $rest = $code.Substring($parenAt + 1)
+    $depth = 1
+    $closeAt = -1
+    for ($i = 0; $i -lt $rest.Length; $i++) {
+        $ch = $rest[$i]
+        if ($ch -eq '(') { $depth++ }
+        elseif ($ch -eq ')') {
+            $depth--
+            if ($depth -eq 0) {
+                $closeAt = $i
+                break
+            }
+        }
+    }
+    if ($closeAt -ge 0) {
+        $after = $rest.Substring($closeAt + 1).TrimStart()
+        $throwsWord = $false
+        if ($after.Equals('throws')) { $throwsWord = $true }
+        elseif ($after.StartsWith('throws') -and $after.Length -gt 6) {
+            if ($after[6] -notmatch '[A-Za-z0-9_]') { $throwsWord = $true }
+        }
+        if ($after.Length -ne 0 -and -not $after.StartsWith('{') -and -not $throwsWord) { return $null }
+    }
     return $name
 }
 

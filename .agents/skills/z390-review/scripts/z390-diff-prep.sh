@@ -198,7 +198,7 @@ trim() {
 }
 
 java_name() {
-  local t=$1 code before name
+  local t=$1 code before name rest i len ch depth close after
   case "$t" in
     ''|'//'*) return 1 ;;
     @*) return 1 ;;
@@ -222,6 +222,34 @@ java_name() {
   case "$name" in
     *[!A-Za-z0-9_]*) return 1 ;;
   esac
+  rest=${code#*\(}
+  depth=1
+  close=-1
+  i=0
+  len=${#rest}
+  while [ "$i" -lt "$len" ]; do
+    ch=${rest:$i:1}
+    if [ "$ch" = "(" ]; then
+      depth=$((depth + 1))
+    elif [ "$ch" = ")" ]; then
+      depth=$((depth - 1))
+      if [ "$depth" -eq 0 ]; then
+        close=$i
+        break
+      fi
+    fi
+    i=$((i + 1))
+  done
+  if [ "$close" -ge 0 ]; then
+    after=${rest:$((close + 1))}
+    after=${after#"${after%%[![:space:]]*}"}
+    case "$after" in
+      ''|'{'*) ;;
+      throws) ;;
+      throws[!A-Za-z0-9_]*) ;;
+      *) return 1 ;;
+    esac
+  fi
   printf '%s\n' "$name"
 }
 
