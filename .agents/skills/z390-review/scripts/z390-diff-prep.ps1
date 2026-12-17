@@ -1,15 +1,35 @@
 # Print each bash function, PowerShell function, or Java method a diff
 # adds or alters, and each added hunk of every other changed file.
 # Paths in the diff are relative to the caller's working directory.
+# Input is --diff-file PATH. tron and troff turn tracing on and off.
+# Switches are case-insensitive. Output is one block per routine or hunk
+# on stdout, each ending with ---, and exit 0. A bad argument, an
+# unreadable diff or source file, or a path that leaves the working
+# directory writes z390-diff-prep: on stderr and exits 8.
+# It reads the diff and the source files named in it. It does not change
+# the caller's directory. It writes no temporary files.
+# It records each changed file and its added and deleted lines, then prints
+# the touched routines of a bash, PowerShell, or Java file, or the added
+# lines of any other file. The parse uses line, path, tab, hdr, end, plusAt,
+# plus, comma, start, and count. file and kind select how each file is printed.
 
 $ErrorActionPreference = 'Stop'
 
+# Report an error and stop.
+# Input is Message. Output is z390-diff-prep: and that text on stderr, and
+# exit 8. It has no side effects.
+# It writes the line and exits.
 function Fail-Run {
     param([string]$Message)
     [Console]::Error.WriteLine("z390-diff-prep: $Message")
     exit 8
 }
 
+# Write a trace line when tracing is on.
+# Input is Message. Output is z390-diff-prep: trace and that text on stderr
+# when $script:Trace is true, and nothing when it is false. It has no side
+# effects.
+# It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)
     if ($script:Trace) {
@@ -17,6 +37,11 @@ function Trace-Run {
     }
 }
 
+# Read a text file as lines, with carriage returns removed.
+# Input is Path. Output is the lines, or an empty array for an empty file.
+# A final line ending does not produce an extra empty line. It reads the
+# file and has no other side effects.
+# Local text is the file with line endings normalized to LF.
 function Read-TextLines {
     param([string]$Path)
     $text = [IO.File]::ReadAllText($Path)
@@ -30,6 +55,11 @@ function Read-TextLines {
     return @($text.Split("`n"))
 }
 
+# Report whether a diff path is left out of the report.
+# Input is Path. Output is true for cases.txt, fixtures.txt, a name
+# containing .binary., or a name ending in .md, and false otherwise. It has
+# no side effects.
+# Local base is the file name. It matches that name.
 function Test-DropPath {
     param([string]$Path)
     $base = [IO.Path]::GetFileName($Path)
@@ -39,6 +69,10 @@ function Test-DropPath {
     return $false
 }
 
+# Classify a path as java, powershell, bash, or hunk.
+# Input is Path. Output is that word. It has no side effects.
+# Local base is the file name. A .java, .ps1, or .sh name selects the
+# language. A path under bash/ is bash. Anything else is hunk.
 function Get-FileKind {
     param([string]$Path)
     $base = [IO.Path]::GetFileName($Path)
@@ -49,11 +83,21 @@ function Get-FileKind {
     return 'hunk'
 }
 
+# Take a Java method name from one source line.
+# Input is Text. Output is the name, or null when the line is not a method
+# declaration. It has no side effects.
+# Locals are code, braceAt, parenAt, before, name, spaceAt, dotAt, word,
+# rest, depth, closeAt, i, ch, after, and throwsWord.
+# It rejects a line that is not a declaration, takes the name before the
+# parenthesis, and accepts that name when the text after the matching
+# parenthesis is empty, starts with a brace, or is the word throws.
 function Get-JavaName {
     param([string]$Text)
+    # Reject a blank line, a line comment, an annotation, or a line with no parenthesis.
     if ([string]::IsNullOrEmpty($Text)) { return $null }
     if ($Text.StartsWith('//') -or $Text.StartsWith('@')) { return $null }
     if (-not $Text.Contains('(')) { return $null }
+    # Drop a trailing brace and reject a statement. The name is the last word before the parenthesis.
     $code = $Text
     $braceAt = $code.IndexOf('{')
     if ($braceAt -ge 0) { $code = $code.Substring(0, $braceAt) }
@@ -70,6 +114,7 @@ function Get-JavaName {
         if ($word -ceq $name) { return $null }
     }
     if (-not [regex]::IsMatch($name, '^[A-Za-z_][A-Za-z0-9_]*$')) { return $null }
+    # Accept the name when this line closes the parenthesis and the suffix is empty, a brace, or throws.
     $rest = $code.Substring($parenAt + 1)
     $depth = 1
     $closeAt = -1
@@ -96,6 +141,10 @@ function Get-JavaName {
     return $name
 }
 
+# Take a bash function name from one source line.
+# Input is Text. Output is the name, or null when the line is not a
+# function header. It has no side effects.
+# Local match is the regular-expression match. It accepts function name or name().
 function Get-BashName {
     param([string]$Text)
     $match = [regex]::Match($Text, '^function\s+([A-Za-z_][A-Za-z0-9_]*)')
@@ -105,6 +154,10 @@ function Get-BashName {
     return $null
 }
 
+# Take a PowerShell function name from one source line.
+# Input is Text. Output is the name, or null when the line does not start
+# with function. It has no side effects.
+# Local match is the regular-expression match. The name may contain a hyphen.
 function Get-PowerShellName {
     param([string]$Text)
     $match = [regex]::Match($Text, '^function\s+([A-Za-z_][A-Za-z0-9_-]*)')
@@ -112,6 +165,11 @@ function Get-PowerShellName {
     return $null
 }
 
+# Take a routine name for one language.
+# Input is Lang and Line. Output is the name, or null when the line is not
+# a routine. It has no side effects.
+# Local text is the trimmed line. java, bash, and powershell each use their
+# own name function. Any other language returns null.
 function Get-RoutineName {
     param([string]$Lang, [string]$Line)
     $text = $Line.Trim()
@@ -121,6 +179,13 @@ function Get-RoutineName {
     return $null
 }
 
+# Find the closing brace of a routine, or report that it has none.
+# Input is Lines, Start as a zero-based index, and Lang. Output is a table
+# with End, the one-based end line, and Braced, true when a brace was seen.
+# End is 0 and Braced is false when no brace was seen. It has no side effects.
+# Locals are depth, seen, inBlock, inStr, esc, quote, i, s, p, ch, and next.
+# It walks the source, skipping strings and comments, and returns when the
+# depth that was opened returns to zero.
 function Get-BraceSpan {
     param([string[]]$Lines, [int]$Start, [string]$Lang)
     $depth = 0
@@ -135,6 +200,7 @@ function Get-BraceSpan {
         $p = 0
         while ($p -lt $s.Length) {
             $ch = $s[$p]
+            # Skip a character inside a string or a comment. A line comment ends the line.
             if ($esc) {
                 $esc = $false
                 $p++
@@ -174,6 +240,7 @@ function Get-BraceSpan {
                 $p++
                 continue
             }
+            # Count braces. The routine ends when a brace that was opened returns the depth to zero.
             if ($ch -eq '{') {
                 $depth++
                 $seen = $true
@@ -190,6 +257,10 @@ function Get-BraceSpan {
     return @{ End = 0; Braced = $false }
 }
 
+# Report whether an added or deleted line falls in a line range of this file.
+# Input is File, Start, and End. Output is true when a line falls in the
+# range, otherwise false. It has no side effects.
+# Locals are hunk, added, and deleted. It checks added lines, then deleted lines.
 function Test-RangeHit {
     param($File, [int]$Start, [int]$End)
     foreach ($hunk in $File.Hunks) {
@@ -203,6 +274,11 @@ function Test-RangeHit {
     return $false
 }
 
+# Print one routine or hunk block.
+# Input is Path, Line, Kind, Name, and Body. Output is the file, line,
+# kind, and name lines, the body, and a --- line, on stdout. It has no side
+# effects.
+# Local row is one body line. A null body prints no body lines.
 function Write-Block {
     param([string]$Path, [int]$Line, [string]$Kind, [string]$Name, [string[]]$Body)
     [Console]::Out.WriteLine("file: $Path")
@@ -217,6 +293,12 @@ function Write-Block {
     [Console]::Out.WriteLine('---')
 }
 
+# Collect added lines that fall outside the routines already kept.
+# Input is File, Emitted, the kept ranges, and HunkOut, the list that
+# receives the outside hunks. Output is none. It appends to HunkOut. It has
+# no other side effects.
+# Locals are hunk, rows, first, added, covered, and item. A hunk with no
+# outside lines is skipped.
 function Add-Outside {
     param($File, $Emitted, $HunkOut)
     foreach ($hunk in $File.Hunks) {
@@ -242,6 +324,10 @@ function Add-Outside {
     }
 }
 
+# Report whether a path is rooted or contains a parent segment.
+# Input is Path. Output is true when it leaves the working directory,
+# otherwise false. It has no side effects.
+# Local seg is one path segment. A rooted path or a .. segment leaves.
 function Test-LeavesWork {
     param([string]$Path)
     if ([IO.Path]::IsPathRooted($Path)) { return $true }
@@ -251,6 +337,15 @@ function Test-LeavesWork {
     return $false
 }
 
+# Print the routines a diff touches, and the added lines that fall outside them.
+# Input is File and Lang. It reads the source file. Output is the blocks on
+# stdout through Write-Block. A path that leaves the working directory or
+# an unreadable file calls Fail-Run, which exits 8. It has no other side
+# effects.
+# Locals are lines, spans, i, lineNo, inside, span, name, kindWord, emitted,
+# routines, rows, j, hunk, added, end, hunkOut, ri, hi, and useHunk.
+# It records each routine, keeps those the diff hits, collects added lines
+# outside them, and prints both in line order.
 function Write-Parsed {
     param($File, [string]$Lang)
     if (Test-LeavesWork $File.Path) {
@@ -261,6 +356,7 @@ function Write-Parsed {
     }
     $lines = @(Read-TextLines $File.Path)
     $spans = New-Object System.Collections.Generic.List[object]
+    # Record each routine that is not inside an earlier braced routine.
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $lineNo = $i + 1
         $inside = $false
@@ -278,6 +374,7 @@ function Write-Parsed {
             Name = $name
         })
     }
+    # The next routine starts at the following span, or one past the last line.
     for ($i = 0; $i -lt $spans.Count; $i++) {
         if (($i + 1) -lt $spans.Count) {
             $spans[$i] | Add-Member -NotePropertyName Next -NotePropertyValue $spans[$i + 1].Start
@@ -289,6 +386,7 @@ function Write-Parsed {
     if ($Lang -eq 'java') { $kindWord = 'method' }
     $emitted = New-Object System.Collections.Generic.List[object]
     $routines = New-Object System.Collections.Generic.List[object]
+    # Keep a braced routine whose range the diff hits, or the added lines of an unbraced one.
     foreach ($span in $spans) {
         $rows = New-Object System.Collections.Generic.List[string]
         if ($span.Braced) {
@@ -321,9 +419,11 @@ function Write-Parsed {
         }
     }
     $hunkOut = New-Object System.Collections.Generic.List[object]
+    # Collect added lines that fall outside the routines already kept.
     Add-Outside $File $emitted $hunkOut
     $ri = 0
     $hi = 0
+    # Print routines and outside hunks in line order.
     while ($ri -lt $routines.Count -or $hi -lt $hunkOut.Count) {
         $useHunk = $false
         if ($ri -ge $routines.Count) {
@@ -341,8 +441,14 @@ function Write-Parsed {
     }
 }
 
+# Print each hunk's added lines for a file that is not parsed as routines.
+# Input is File. Output is one hunk block per hunk that added lines, on
+# stdout. It has no side effects.
+# Locals are hunk, rows, and added.
+# It walks the file's hunks, collects the added lines, and prints each hunk.
 function Write-Hunks {
     param($File)
+    # For each hunk, write its added lines and print the hunk. A hunk with no added lines is skipped.
     foreach ($hunk in $File.Hunks) {
         if ($hunk.Added.Count -eq 0) { continue }
         $rows = New-Object System.Collections.Generic.List[string]
@@ -351,8 +457,10 @@ function Write-Hunks {
     }
 }
 
+# True after tron until troff. diffFile is the path of the unified diff.
 $script:Trace = $false
 $diffFile = ''
+# The script's arguments, and the index into that list.
 $argList = @($args)
 $i = 0
 while ($i -lt $argList.Count) {
@@ -384,20 +492,25 @@ if (-not (Test-Path -LiteralPath $diffFile -PathType Leaf)) {
     Fail-Run 'diff file cannot be read'
 }
 
+# The diff lines. files holds each changed file that is not dropped.
 $diffLines = @(Read-TextLines $diffFile)
 $files = New-Object System.Collections.Generic.List[object]
+# current is the file being read. hunk is its current hunk. inHunk is true inside a hunk.
+# newLine is the next new-file line number.
 $current = $null
 $hunk = $null
 $inHunk = $false
 $newLine = 0
 foreach ($raw in $diffLines) {
     $line = [string]$raw
+    # A new file header clears the file and the hunk until a +++ line names one.
     if ($line.StartsWith('diff --git ')) {
         $current = $null
         $hunk = $null
         $inHunk = $false
         continue
     }
+    # A +++ line outside a hunk names the new file, after the b/ prefix.
     if ($line.StartsWith('+++ ') -and -not $inHunk) {
         $path = $line.Substring(4)
         $tab = $path.IndexOf("`t")
@@ -423,6 +536,7 @@ foreach ($raw in $diffLines) {
         Trace-Run $path
         continue
     }
+    # Record the new-file start and count, and start numbering added lines at that start.
     if ($line.StartsWith('@@ ')) {
         if ($null -eq $current) { continue }
         $hdr = $line.Substring(3)
@@ -455,6 +569,7 @@ foreach ($raw in $diffLines) {
         $inHunk = $true
         continue
     }
+    # An added line is stored and advances the new-file line. A deleted line is stored and does not.
     if ($line.StartsWith('+')) {
         if (-not $inHunk -or $null -eq $hunk) { continue }
         $hunk.Added.Add([pscustomobject]@{ Line = $newLine; Text = $line.Substring(1) })

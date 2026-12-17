@@ -1,20 +1,43 @@
 # Locate finding comments, or create or edit one of them.
 # The REST comment id is the issuecomment number in the comment url.
 # gh's comments[].id is a node id, and the PATCH path does not accept it.
+# Input is --repo owner/name, and either --pr to list, --pr and --body-file
+# to create, or --comment-id and --body-file to edit. tron and troff turn
+# tracing on and off. Switches are case-insensitive. Output is gh's text
+# on stdout and exit 0. A bad argument or a gh failure writes
+# z390-findings-manager: on stderr and exits 8.
+# It reads the body file when creating or editing, and it runs gh. It does
+# not change the caller's directory.
+# It checks the switches, chooses list, create, or edit, runs gh, and
+# prints gh's text.
 
 $ErrorActionPreference = 'Continue'
 
+# Report an error and stop.
+# Input is Message, and Code, which defaults to 8. Output is
+# z390-findings-manager: and the message on stderr, and that exit code.
+# It has no side effects.
+# It writes the line and exits.
 function Fail-Run {
     param([string]$Message, [int]$Code = 8)
     [Console]::Error.WriteLine("z390-findings-manager: $Message")
     exit $Code
 }
 
+# Compare one argument with a switch name, ignoring case.
+# Input is Arg and Name. Output is true when they match, otherwise false.
+# It has no side effects.
+# It uses an ordinal ignore-case comparison.
 function Test-Switch {
     param([string]$Arg, [string]$Name)
     return $Arg.Equals($Name, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+# Write a trace line when tracing is on.
+# Input is Message. Output is z390-findings-manager: trace and that text
+# on stderr when $script:Trace is true, and nothing when it is false. It
+# has no side effects.
+# It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)
     if ($script:Trace) {
@@ -22,6 +45,12 @@ function Trace-Run {
     }
 }
 
+# Quote one argument for a Windows process command line.
+# Input is Text. Output is the quoted text. An empty value becomes "".
+# It has no side effects.
+# Local sb is the builder. pending counts backslashes that are still to be written.
+# A value with no space or quote is returned unchanged. Otherwise it wraps
+# the value in quotes and doubles backslashes that precede a quote.
 function ConvertTo-WindowsArg {
     param([string]$Text)
     if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
@@ -51,6 +80,13 @@ function ConvertTo-WindowsArg {
     return $sb.ToString()
 }
 
+# Run gh and return its stdout.
+# Input is GhArgs, the gh command words. Output is gh's stdout with a
+# trailing line ending removed. A missing gh, a start failure, or a
+# nonzero exit writes z390-findings-manager: on stderr and exits 8.
+# It does not change the caller's directory.
+# Locals are gh, psi, parts, proc, outTask, errTask, code, stdout, stderr, and shown.
+# It finds gh.exe, starts it with quoted arguments, and returns stdout when the exit is 0.
 function Invoke-Gh {
     param([string[]]$GhArgs)
     $gh = Get-Command -Name gh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -91,6 +127,11 @@ function Invoke-Gh {
     }
 }
 
+# Take the value that follows a switch.
+# Input is Flag, the switch name, and Index, its position in $script:ArgList.
+# Output is the following argument. It calls Fail-Run, which exits 8, when
+# that argument is missing. It has no other side effects.
+# It reads the next entry of $script:ArgList.
 function Take-Value {
     param([string]$Flag, [int]$Index)
     if (($Index + 1) -ge $script:ArgList.Count -or [string]::IsNullOrEmpty($script:ArgList[$Index + 1])) {
@@ -99,13 +140,17 @@ function Take-Value {
     return $script:ArgList[$Index + 1]
 }
 
+# True after tron until troff. ArgList is the script's arguments.
 $script:Trace = $false
 $script:ArgList = @($args)
+# The repository owner/name, the pull request number, the REST comment id, and the body file path.
 $repo = ''
 $pr = ''
 $commentId = ''
 $bodyFile = ''
+# Index into ArgList.
 $i = 0
+# Read the switches into repo, pr, commentId, and bodyFile.
 while ($i -lt $script:ArgList.Count) {
     $flag = [string]$script:ArgList[$i]
     if (Test-Switch $flag 'tron') {
@@ -144,11 +189,13 @@ while ($i -lt $script:ArgList.Count) {
 if ([string]::IsNullOrEmpty($repo)) {
     Fail-Run 'unusable arguments: --repo is required'
 }
+# The owner and the repository name taken from repo.
 $repoParts = $repo.Split('/')
 if ($repoParts.Count -ne 2 -or [string]::IsNullOrEmpty($repoParts[0]) -or [string]::IsNullOrEmpty($repoParts[1])) {
     Fail-Run 'unusable arguments: --repo must be owner/repo'
 }
 
+# list, create, or edit, chosen from which switches were set.
 $mode = ''
 if ($bodyFile -and $commentId -and -not $pr) {
     $mode = 'edit'
@@ -168,12 +215,15 @@ if ($mode -ne 'list' -and -not (Test-Path -LiteralPath $bodyFile -PathType Leaf)
     Fail-Run "body file cannot be read: $bodyFile"
 }
 
+# jq program that keeps finding comments and takes the REST id from the comment url.
 $filter = @'
 [.comments[]? | . as $c | ($c.body // "") as $b | ($b | split("\n")) as $lines | select(($lines[0] | startswith("Key: ")) and (($lines[1] // "") | test("^Status: (Open|Resolved)\r?$"))) | {id: ($c.url | split("issuecomment-") | last), key: ($lines[0][5:] | sub("\r$"; "")), status: ($lines[1] | sub("^Status: "; "") | sub("\r$"; "")), body: $b}]
 '@.Trim()
 
 Trace-Run $mode
+# gh's stdout for the chosen mode.
 $stdout = ''
+# Run gh for list, create, or edit, and stop when it returns no usable text.
 try {
     switch ($mode) {
         'list' {

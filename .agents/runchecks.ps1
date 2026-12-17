@@ -1,13 +1,33 @@
-# Run every skill checks directory, one after another.
+# Run every skill checks directory, then the selftest catalogs.
+# Input is optional tron and troff switches, which are passed on to the
+# skill checks runner. Output is the runner's PASS and FAIL lines, and
+# exit 0 when every skill checks directory passes and every selftest
+# catalog fails as its expect.txt requires. A bad argument, a missing
+# runner, a missing catalog, or a catalog that does not match writes
+# z390-runchecks: on stderr and exits 8.
+# It reads cases under this directory and writes temporary files for each
+# selftest run. It does not change the caller's directory.
+# It rejects arguments other than tron and troff, runs each skill checks
+# directory, checks each selftest catalog, then checks that tron and troff
+# turn the runner's trace on and off.
 
 $ErrorActionPreference = 'Stop'
 
+# Report an error and stop.
+# Input is Message. Output is z390-runchecks: and that text on stderr, and
+# exit 8. It has no side effects.
+# It writes the line and exits.
 function Fail-Run {
     param([string]$Message)
     [Console]::Error.WriteLine("z390-runchecks: $Message")
     exit 8
 }
 
+# Write a trace line when tracing is on.
+# Input is Message. Output is z390-runchecks: trace and that text on
+# stderr when $script:Trace is true, and nothing when it is false. It has
+# no side effects.
+# It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)
     if ($script:Trace) {
@@ -15,6 +35,7 @@ function Trace-Run {
     }
 }
 
+# True after tron until troff. pass holds the tron and troff words forwarded to the runner.
 $script:Trace = $false
 $pass = @()
 foreach ($arg in $args) {
@@ -32,6 +53,10 @@ foreach ($arg in $args) {
     Fail-Run "unusable arguments: $text"
 }
 
+# Choose powershell.exe, or pwsh when powershell.exe is absent.
+# Input is none. Output is the executable path. It has no side effects.
+# It stops with z390-runchecks: when neither command exists.
+# It looks up powershell.exe, then pwsh.
 function Get-HostExe {
     $ps = Get-Command -Name powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $ps) { return $ps.Source }
@@ -40,14 +65,17 @@ function Get-HostExe {
     Fail-Run 'powershell.exe not found'
 }
 
+# The PowerShell host used to start the runner.
 $hostExe = Get-HostExe
 
+# This script's directory, and the PowerShell checks runner beside it.
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $runner = Join-Path $root 'skills\checks\run.ps1'
 if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) {
     Fail-Run 'runner is missing'
 }
 
+# The skills directory, and each checks directory under it that has cases.txt.
 $skills = Join-Path $root 'skills'
 $dirs = @(Get-ChildItem -LiteralPath $skills -Directory | ForEach-Object {
     $checks = Join-Path $_.FullName 'checks'
@@ -57,12 +85,21 @@ $dirs = @(Get-ChildItem -LiteralPath $skills -Directory | ForEach-Object {
 
 if ($dirs.Count -eq 0) { Fail-Run 'no checks' }
 
+# Skill checks. dir is one checks directory. A runner failure stops the script.
 foreach ($dir in $dirs) {
     Trace-Run $dir
     & $hostExe -NoProfile -File $runner @pass $dir
     if ($LASTEXITCODE -ne 0) { Fail-Run "failed $dir" }
 }
 
+# Run one selftest catalog and require exit 8 plus the expect.txt lines.
+# Input is Dir, a checks directory. Output is none on success. A mismatch
+# writes z390-runchecks: on stderr and exits 8. It writes and deletes two
+# temporary files for the runner's stdout and stderr.
+# Locals are outFile, errFile, proc, outText, errText, raw, line, mark,
+# kind, text, and hay.
+# It starts the runner, then matches each expect.txt field against the
+# captured stream. Lines for the bash flavour are skipped.
 function Test-Catalog {
     param([string]$Dir)
     $outFile = Join-Path ([IO.Path]::GetTempPath()) ('z390-cat-out-' + [guid]::NewGuid().ToString('n'))
@@ -91,13 +128,22 @@ function Test-Catalog {
     }
 }
 
+# Each selftest checks directory that has expect.txt.
 $catalogs = @(Get-ChildItem -LiteralPath (Join-Path $root 'selftest') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
     $checks = Join-Path $_.FullName 'checks'
     $expect = Join-Path $checks 'expect.txt'
     if (Test-Path -LiteralPath $expect -PathType Leaf) { $checks }
 } | Sort-Object)
+# Selftest catalogs. dir is one checks directory. Each must fail as expect.txt says.
 foreach ($dir in $catalogs) { Test-Catalog $dir }
 
+# Run the trace selftest and require the trace line to be present or absent.
+# Input is TraceArgs, the runner arguments, and WantTrace, whether the
+# trace line must appear. Output is none on success. A wrong exit or a
+# wrong trace line writes z390-runchecks: on stderr and exits 8. It writes
+# and deletes two temporary files.
+# Locals are outFile, errFile, proc, errText, and has.
+# It starts the runner and looks for z390-checks: trace on stderr.
 function Test-Trace {
     param([string[]]$TraceArgs, [bool]$WantTrace)
     $outFile = Join-Path ([IO.Path]::GetTempPath()) ('z390-trace-out-' + [guid]::NewGuid().ToString('n'))
@@ -112,6 +158,7 @@ function Test-Trace {
     if (-not $WantTrace -and $has) { Fail-Run 'trace present' }
 }
 
+# The selftest catalog used to check tron and troff.
 $traceDir = Join-Path $root 'selftest\trace\checks'
 Test-Trace @('tron', $traceDir) $true
 Test-Trace @('tron','troff', $traceDir) $false

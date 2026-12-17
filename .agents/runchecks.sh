@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
-# Run every skill checks directory, one after another.
+# Run every skill checks directory, then the selftest catalogs.
+# Input is no arguments. Output is the runner's PASS and FAIL lines on
+# stdout and stderr, and exit 0 when every skill checks directory passes
+# and every selftest catalog fails as its expect.txt requires. A bad
+# argument, a missing runner, a missing catalog, or a catalog that does
+# not match writes z390-runchecks: on stderr and exits 8.
+# It reads cases under this directory and writes temporary files for each
+# selftest run. It does not change the caller's directory.
+# It rejects arguments, runs each skill checks directory, then checks each
+# selftest catalog.
 
 set -e
 export LC_ALL=C
 
+# Report an error and stop.
+# Input is the message words in $*. Output is z390-runchecks: and that
+# text on stderr, and exit 8. It has no side effects.
+# It writes the line and exits.
 fail() {
   printf '%s\n' "z390-runchecks: $*" >&2
   exit 8
@@ -13,13 +26,17 @@ if [ $# -ne 0 ]; then
   fail "unusable arguments: $1"
 fi
 
+# This script's directory, and the bash checks runner beside it.
 root=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 runner=$root/skills/checks/run.sh
 if [ ! -f "$runner" ]; then
   fail "runner is missing"
 fi
 
+# Set when at least one skill checks directory has a cases file.
 found=0
+# Skill checks. found records that a cases file was seen. dir is the
+# checks directory. A runner failure stops the script.
 for dir in "$root"/skills/*/checks; do
   if [ ! -f "$dir/cases.txt" ]; then
     continue
@@ -33,6 +50,11 @@ if [ "$found" -eq 0 ]; then
 fi
 
 set +e
+# Selftest catalogs. Each one must exit 8, and each expect.txt line must
+# occur in that run's stdout or stderr. dir is the checks directory.
+# out and err are its captured stdout and stderr. code is the runner's
+# exit status. line, kind, and text are one expect.txt field. hay is the
+# captured stream that field names.
 for dir in "$root"/selftest/*/checks; do
   if [ ! -f "$dir/expect.txt" ]; then
     continue

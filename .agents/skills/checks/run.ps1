@@ -1,13 +1,29 @@
 # Run the PowerShell flavour of one skill's regression cases.
+# Input is the checks directory, and optional tron and troff switches.
+# Switches are case-insensitive. Output is PASS, FAIL, and SKIP lines, and
+# exit 0 when every PowerShell case passes. A bad argument, a missing
+# script or cases file, or a failed case writes z390-checks: or FAIL on
+# stderr and exits 8.
+# It reads cases.txt and fixtures.txt, writes a temporary work directory,
+# and removes that directory on exit. It does not change the caller's
+# directory except by setting the child process working directory for a
+# diff-file case.
+# It finds the skill's PowerShell scripts, materializes fixture files,
+# reads each case, and runs the ones that are not marked bash.
 
 $ErrorActionPreference = 'Stop'
 
+# Report an error and stop.
+# Input is Message. Output is z390-checks: and that text on stderr, and
+# exit 8. It has no side effects.
+# It writes the line and exits.
 function Fail-Run {
     param([string]$Message)
     [Console]::Error.WriteLine("z390-checks: $Message")
     exit 8
 }
 
+# True after tron until troff. dirArg is the checks directory argument.
 $script:Trace = $false
 $dirArg = $null
 foreach ($arg in $args) {
@@ -27,6 +43,11 @@ if ($null -eq $dirArg -or -not (Test-Path -LiteralPath $dirArg -PathType Contain
     Fail-Run 'usage: run.ps1 <checks-directory>'
 }
 
+# Write a trace line when tracing is on.
+# Input is Message. Output is z390-checks: trace and that text on stderr
+# when $script:Trace is true, and nothing when it is false. It has no side
+# effects.
+# It tests the flag and writes the line.
 function Trace-Run {
     param([string]$Message)
     if ($script:Trace) {
@@ -34,6 +55,10 @@ function Trace-Run {
     }
 }
 
+# Choose powershell.exe, or pwsh when powershell.exe is absent.
+# Input is none. Output is the executable path. It has no side effects.
+# It stops with z390-checks: when neither command exists.
+# It looks up powershell.exe, then pwsh.
 function Get-HostExe {
     $ps = Get-Command -Name powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $ps) { return $ps.Source }
@@ -42,19 +67,29 @@ function Get-HostExe {
     Fail-Run 'powershell.exe not found'
 }
 
+# The PowerShell host used to start a case script.
 $script:HostExe = Get-HostExe
+# The checks directory.
 $checks = (Resolve-Path -LiteralPath $dirArg).Path
 Trace-Run $checks
+# The skill directory, its scripts directory, and that skill's PowerShell scripts.
 $skill = Split-Path -Parent $checks
 $scriptDir = Join-Path $skill 'scripts'
 $script:Scripts = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File)
 if ($script:Scripts.Count -eq 0) { Fail-Run 'no PowerShell script' }
 
+# Temporary directory for stores, captures, and the gh stand-in. The final block removes it.
 $work = Join-Path ([IO.Path]::GetTempPath()) ('z390-checks-' + [guid]::NewGuid().ToString('n'))
 New-Item -ItemType Directory -Path $work | Out-Null
+# How many cases failed, and how many cases were seen.
 $failed = 0
 $seen = 0
 
+# Write a gh.cmd stand-in into a directory.
+# Input is Dir. Output is none. It writes gh.cmd in that directory. It has
+# no other side effects.
+# Locals are cmd, utf8, and text. The command prints the arguments it
+# received, then the prepared stdout, stderr, and exit code.
 function New-GhCmd {
     param([string]$Dir)
     $cmd = @'
@@ -71,6 +106,12 @@ exit /b %Z390CODE%
     [IO.File]::WriteAllText((Join-Path $Dir 'gh.cmd'), $text, $utf8)
 }
 
+# Compile the gh.exe stand-in once and return its path.
+# Input is none. Output is the path of gh-standin.exe under work. It writes
+# that executable and sets $script:GhStandin. A later call returns the same
+# path. It has no other side effects.
+# Local dest is the executable path. Local src is the C# program. The
+# program records its arguments and returns the prepared exit code.
 function Get-GhStandin {
     if ($script:GhStandin -and (Test-Path -LiteralPath $script:GhStandin)) { return $script:GhStandin }
     $dest = Join-Path $work 'gh-standin.exe'
@@ -98,6 +139,12 @@ public class Z390GhStandin {
     return $dest
 }
 
+# Quote one argument for a Windows process command line.
+# Input is Text. Output is the quoted text. An empty value becomes "".
+# It has no side effects.
+# Local sb is the builder. pending counts backslashes that are still to be written.
+# A value with no space or quote is returned unchanged. Otherwise it wraps
+# the value in quotes and doubles backslashes that precede a quote.
 function ConvertTo-WindowsArg {
     param([string]$Text)
     if ($null -eq $Text -or $Text.Length -eq 0) { return '""' }
@@ -127,6 +174,11 @@ function ConvertTo-WindowsArg {
     return $sb.ToString()
 }
 
+# Report whether a relative path leaves a root directory.
+# Input is Root and Relative. Output is true when Relative is empty, rooted,
+# contains .., or resolves outside Root, and false when it stays inside. It
+# has no side effects.
+# Locals are seg, rootFull, full, and prefix. The comparison ignores case.
 function Test-PathLeaves {
     param([string]$Root, [string]$Relative)
     if ([string]::IsNullOrEmpty($Relative)) { return $true }
@@ -142,6 +194,13 @@ function Test-PathLeaves {
     return $true
 }
 
+# Start one case script and capture its streams.
+# Input is ScriptPath, ArgList, OutFile, ErrFile, Feed, WorkDir, and
+# ChildPath. Output is the process exit code. It writes OutFile and ErrFile.
+# When Feed is set it reads that file into the process and restores the
+# console input encoding. It has no other side effects.
+# Locals are psi, parts, a, oldInput, proc, outTask, errTask, bytes, and utf8.
+# It builds the process, then starts it, feeds stdin, and writes the captures.
 function Start-Checked {
     param(
         [string]$ScriptPath,
@@ -152,6 +211,7 @@ function Start-Checked {
         [string]$WorkDir,
         [string]$ChildPath
     )
+    # Build the process: powershell -NoProfile -File, the arguments, and the optional path and directory.
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $script:HostExe
     $psi.UseShellExecute = $false
@@ -169,6 +229,7 @@ function Start-Checked {
     if ($ChildPath) {
         $psi.EnvironmentVariables['Path'] = $ChildPath
     }
+    # Start the process, feed stdin from Feed, and write stdout and stderr as UTF-8.
     $oldInput = $null
     if ($Feed) {
         $oldInput = [Console]::InputEncoding
@@ -195,8 +256,14 @@ function Start-Checked {
     }
 }
 
+# Read cases.txt into a list of field maps.
+# Input is Path. Output is the list. A blank line or a comment line ends a
+# case. It reads the file and has no other side effects.
+# Locals are cases, map, line, idx, key, val, and repeat. A line with no
+# colon is stored as __bad. Repeated list fields become arrays.
 function Read-Cases {
     param([string]$Path)
+    # A blank line or a comment ends the current case. Other lines fill its field map.
     $cases = @()
     $map = @{}
     foreach ($line in [IO.File]::ReadAllLines($Path)) {
@@ -226,6 +293,11 @@ function Read-Cases {
     return ,$cases
 }
 
+# Return one fixtures.txt section, including its trailing line endings.
+# Input is Name. It reads checks/fixtures.txt. Output is the section text,
+# or null when the file or the section is absent. It has no side effects.
+# Locals are path, lines, want, capturing, found, buf, and line. A section
+# runs until the next marker.
 function Get-FixtureBody {
     param([string]$Name)
     $path = Join-Path $checks 'fixtures.txt'
@@ -253,6 +325,12 @@ function Get-FixtureBody {
     return $null
 }
 
+# Write each fixtures.txt section whose name contains a slash into a directory.
+# Input is Root. It reads checks/fixtures.txt. Output is none. It creates
+# files under Root. A path that leaves Root calls Fail-Run, which exits 8.
+# It has no other side effects.
+# Locals are path, lines, id, utf8, line, name, dest, and parent. A section
+# name without a slash is not a file.
 function Write-PathSections {
     param([string]$Root)
     $path = Join-Path $checks 'fixtures.txt'
@@ -286,6 +364,7 @@ function Write-PathSections {
 }
 
 try {
+    # caseFile is cases.txt. cases is the list of field maps.
     $caseFile = Join-Path $checks 'cases.txt'
     if (-not (Test-Path -LiteralPath $caseFile)) { Fail-Run 'no cases' }
     $cases = Read-Cases $caseFile
@@ -293,6 +372,8 @@ try {
     Write-PathSections $work
     foreach ($map in @($cases)) {
         $seen++
+        # Reject a case for the bash flavour, a missing name, an unknown field, or a bad exit.
+        # name is the case name. exitText is the required exit. known and unknown are the field check.
         if (-not $map.ContainsKey('name') -or [string]::IsNullOrEmpty([string]$map['name'])) {
             Fail-Run 'case missing name'
         }
@@ -324,6 +405,9 @@ try {
             $failed++
             continue
         }
+        # Choose the script, and reject a path that leaves the work directory.
+        # chosen and scriptPath name the script. base is its name without .ps1.
+        # filesRoot is the checks files directory. leaves records a path that escapes.
         $chosen = $null
         if ($map.ContainsKey('script')) {
             $want = $map['script']
@@ -356,6 +440,9 @@ try {
             continue
         }
 
+        # Prepare the store from a fixture section or a start file, and prepare the gh stand-in.
+        # dest is the store. utf8 writes it. before is its bytes before the run.
+        # stubDir, ghOut, ghErr, ghCode, and ghSet describe the stand-in. ghCmdOnly selects gh.cmd.
         $dest = Join-Path $work "$name.json"
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
         $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -405,6 +492,9 @@ try {
             }
         }
 
+        # Build the arguments, then run the script and clear a readonly store.
+        # argList is the command. feed is stdin. outFile and errFile capture the streams.
+        # childPath puts the gh stand-in first. workDir is set for a diff-file case. rc is the exit.
         $argList = @()
         if ($map.ContainsKey('args') -and $map['args'].Length -gt 0) {
             $argList = @($map['args'].Split(' '))
@@ -465,6 +555,8 @@ try {
             }
         }
 
+        # Compare the exit, the gh arguments, the streams, and the store, then print PASS or FAIL.
+        # mismatch collects the differences. actualOut and actualErr are the captures.
         $mismatch = ''
         if ($rc -ne [int]$map['exit']) { $mismatch = "exit $rc expected $($map['exit'])" }
         if ($rc -eq 0 -and $ghSet) {

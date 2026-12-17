@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # Run the bash flavour of one skill's regression cases.
+# Input is one argument, the checks directory. Output is PASS, FAIL, and
+# SKIP lines, and exit 0 when every bash case passes. A bad argument, a
+# missing script or cases file, or a failed case writes z390-checks: or
+# FAIL on stderr and exits 8.
+# It reads cases.txt and fixtures.txt, writes a temporary work directory,
+# and removes that directory on exit. It does not change the caller's
+# directory except inside a subshell for a diff-file case.
+# It finds the skill's bash scripts, materializes fixture files, reads each
+# case, and runs the ones that are not marked powershell. The case reader
+# uses line, key, and val.
 
 if [ $# -ne 1 ] || [ ! -d "$1" ]; then
   printf '%s\n' 'z390-checks: usage: run.sh <checks-directory>' >&2
   exit 8
 fi
 
+# The checks directory, the skill directory above it, and that skill's bash scripts.
 checks=$(cd "$1" && pwd)
 skill=$(cd "$checks/.." && pwd)
 scripts=()
@@ -19,12 +30,19 @@ if [ "${#scripts[@]}" -eq 0 ]; then
   exit 8
 fi
 
+# Temporary directory for stores, captures, and the gh stub. The exit trap removes it.
 work=$(mktemp -d)
 # A last command that returns success here drops a nonzero exit status.
 trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ]' EXIT
+# How many cases failed, and how many cases were seen.
 fails=0
 seen=0
 
+# Print one fixtures.txt section, without its marker line.
+# Input is the section name in $1. It reads checks/fixtures.txt. Output is
+# the section text on stdout and status 0, or status 1 when the section is
+# absent. It has no side effects.
+# Locals are want, line, and capturing. A section runs until the next marker.
 section_body() {
   local want=$1 line capturing=0
   while IFS= read -r line || [ -n "$line" ]; do
@@ -50,6 +68,11 @@ section_body() {
   return 1
 }
 
+# Report whether a path is absolute or contains a parent segment.
+# Input is the path in $1. Output is status 0 when it leaves the work
+# directory, and status 1 when it stays inside. It has no side effects.
+# It matches a parent segment, a leading slash, a drive letter, or a
+# leading backslash.
 path_leaves() {
   case "$1" in
     ..|../*|*/..|*/../*|*\\..|*\\..\\*|*\\../*|..\\*)
@@ -62,6 +85,12 @@ path_leaves() {
   return 1
 }
 
+# Write each fixtures.txt section whose name contains a slash into a directory.
+# Input is the root directory in $1. It reads checks/fixtures.txt. Output is
+# none. It creates files under that root. A path that leaves the root writes
+# z390-checks: on stderr and exits 8. It has no other side effects.
+# Locals are root, line, id, and capturing. A section name without a slash
+# is not a file.
 materialize_tree() {
   local root=$1 line id capturing=0
   if [ ! -f "$checks/fixtures.txt" ]; then
@@ -95,6 +124,14 @@ materialize_tree() {
 
 materialize_tree "$work"
 
+# Clear the fields of the case being read.
+# Input is none. Output is none. It sets name, args, exit_code, stdout_exact,
+# stdout_set, stdout_contains, stdout_lacks, stderr_contains, stderr_lacks,
+# stderr_prefix, filled, start, stdin_name, start_file, stdin_file,
+# file_contains, file_lacks, body_name, file_result, result_file, flavour,
+# readonly_file, gh_exit, gh_stdout, gh_stderr, gh_set, bad_field, script_name,
+# and diff_file to empty or zero. It has no other side effects.
+# The next case starts with no fields.
 reset_case() {
   name=
   args=
@@ -127,8 +164,20 @@ reset_case() {
   diff_file=
 }
 
+# Run one case and print PASS, FAIL, or SKIP.
+# Input is none. It reads the case fields set by the case reader, scripts,
+# checks, and work. Output is one PASS, FAIL, or SKIP line. It increments
+# seen, and increments fails when the case fails. It writes files under work
+# and may change the store file's write permission. It has no other side
+# effects.
+# Locals are script, base, dest, saved, stubdir, child_path, arg_array, cmd,
+# body_path, out, err, feed, rc, mismatch, actual_out, actual_err, hello_text,
+# needle, and store_text.
+# It skips a powershell case, chooses the script, prepares the store and the
+# gh stub, runs the script, and compares the result.
 run_case() {
   seen=$((seen + 1))
+  # Skip the other flavour, and reject a bad field or a missing or non-numeric exit.
   if [ "$flavour" = "powershell" ]; then
     printf 'SKIP %s\n' "$name"
     return
@@ -150,6 +199,7 @@ run_case() {
       return
       ;;
   esac
+  # Choose the named script, or the only script when the case names none.
   script=
   if [ -n "$script_name" ]; then
     for candidate in "${scripts[@]}"; do
@@ -170,6 +220,7 @@ run_case() {
     return
   fi
   base=$(basename "$script" .sh)
+  # Reject a path that leaves the work directory.
   if path_leaves "$name" \
     || { [ -n "$start_file" ] && path_leaves "$start_file"; } \
     || { [ -n "$stdin_file" ] && path_leaves "$stdin_file"; } \
@@ -180,6 +231,7 @@ run_case() {
     return
   fi
 
+  # Prepare the store from a fixture section or a start file, and keep a copy.
   dest="$work/${name}.json"
   rm -f "$dest"
   if [ -n "$start" ]; then
@@ -204,6 +256,7 @@ run_case() {
     cp "$dest" "$saved"
   fi
 
+  # Write the gh stub when the case sets gh output, gh error text, or a gh exit.
   stubdir=
   if [ "$gh_set" -eq 1 ]; then
     stubdir="$work/gh-$name"
@@ -233,6 +286,7 @@ EOF
     child_path="$stubdir:$PATH"
   fi
 
+  # Build the command from the case arguments, the body file, the store, and the diff.
   arg_array=()
   if [ -n "$args" ]; then
     # Arguments in these cases do not contain spaces.
@@ -277,6 +331,7 @@ EOF
     fi
     feed="$checks/files/$stdin_file"
   fi
+  # Run the script. A diff-file case runs in the work directory. Then restore write permission.
   if [ -n "$diff_file" ]; then
     if [ -n "$feed" ]; then
       ( cd "$work" && PATH="$child_path" "${cmd[@]}" ) < "$feed" >"$out" 2>"$err"
@@ -293,6 +348,7 @@ EOF
     chmod u+w "$dest"
   fi
 
+  # Compare the exit, the streams, and the store, then print PASS or FAIL.
   mismatch=
   if [ "$rc" -ne "$exit_code" ]; then
     mismatch="exit $rc expected $exit_code"
