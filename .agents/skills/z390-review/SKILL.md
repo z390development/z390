@@ -18,6 +18,7 @@ description: >-
   when creating or reviewing a z390 pull request, GitHub issue, or test case,
   or when the user mentions z390-review, z390 PRs, or the groovy, bat, and bash
   test frameworks.
+  A point is decided only when the chat states the answer; otherwise ask, and stop.
 ---
 
 ## General
@@ -27,6 +28,14 @@ Applies to the entire review process, not to any one lens: do not guess, do not 
 After a question, stop. Continue only when the answer is in the chat. Silence is not a yes. A yes answers only the question that was asked.
 
 Ask one blocking question, then wait.
+
+A point is decided only when the chat states the answer. A reading of the code, a reading of the request, a plan this skill writes, and a confirmation of that plan are not that statement. "Build as planned" answers the plan that was shown. It does not answer a point the plan filled in.
+
+When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan, no edit, and no finding follows it in that reply.
+
+This stop wins over an instruction to continue, to choose, or to not ask.
+
+A child stop is a question to the analyst. It is not a finding, and it is not dropped. A finding a child returns is in the report, or the parent asks before leaving it out. A severity the skill does not settle is a question.
 
 Stay inside the request. Do not add work the specification, the plan, or the review assignment did not ask for.
 
@@ -62,7 +71,7 @@ Do not comment on unchanged code except in the Lens 5 four-look search child and
 
 Every finding is preceded by a short abstract. The abstract states the nature of the finding and its context, so that the remaining technical text is intelligible to the human reader.
 
-Every finding has a severity: Must-fix, Suggestion, or Nit. A finding that breaks a hard constraint stated in this skill is a Must-fix. Any other finding is a Suggestion or a Nit. The reviewer chooses between those two from the context. A comparable issue that has no issue filed is a Suggestion only.
+Every finding has a severity: Must-fix, Suggestion, or Nit. A finding that breaks a hard constraint stated in this skill is a Must-fix. Any other finding is a Suggestion or a Nit. Between Suggestion and Nit, ask. Do not choose. A comparable issue that has no issue filed is a Suggestion only.
 
 Every finding has a key and a status. The key is the letter F and a positive decimal number, with no leading zero. The key is not an issue number. The status is Open or Resolved. A subagent does not assign a key. The key precedes the abstract.
 

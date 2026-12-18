@@ -5,6 +5,7 @@ description: >-
   the user asks to build, names z390-build, or is carrying out a z390 plan
   or specification. Runs only in Agent mode. Reads the z390 skill and does
   not build anything that goes against it.
+  A point is decided only when the chat states the answer; otherwise ask, and stop.
 ---
 
 # Build z390 work
@@ -16,6 +17,12 @@ do not guess, do not assume, do not invent; in case of unclarity, doubt or ambig
 After a question, stop. Continue only when the answer is in the chat. Silence is not a yes. A yes answers only the question that was asked.
 
 Ask one blocking question, then wait.
+
+A point is decided only when the chat states the answer. A reading of the code, a reading of the request, a plan this skill writes, and a confirmation of that plan are not that statement. "Build as planned" answers the plan that was shown. It does not answer a point the plan filled in.
+
+When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan, no edit, and no finding follows it in that reply.
+
+This stop wins over an instruction to continue, to choose, or to not ask.
 
 Stay inside the request. Do not add work the specification, the plan, or the review assignment did not ask for.
 
@@ -38,6 +45,8 @@ When the branch is still missing, ask for the branch, then stop. Do not proceed 
 ## Source
 
 Build from the specifications in the chat, or from the plan. When the specifications and the plan conflict, stop and ask. Do not choose one.
+
+A comment, a message, a name, or a behavior the plan does not state is an open point. Do not write it from a reading of the code. A sentence taken from a function is still open when the plan or the chat does not state that sentence. When the reading is doubtful, ask, and do not write the sentence.
 
 ## Reference
 
