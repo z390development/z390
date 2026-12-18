@@ -1,0 +1,100 @@
+***********************************************************************
+*
+* Test CLT and CLGT, compare logical and trap with a storage operand,
+* added by the miscellaneous-instruction-extensions facility.
+* Issue #977.
+*
+* Each case runs the instruction under an ESTAE whose retry address
+* follows it. A case that must trap fails if the next instruction
+* runs; a case that must not trap fails if the retry address is
+* reached. The values make an arithmetic compare, or a compare of
+* only the low word for CLGT, give a different answer.
+*
+* Return code: 0 every case trapped or not as expected
+*              8 a case failed; a WTO gives its number
+*
+***********************************************************************
+         MACRO
+         TRAPT &INS,&R,&M,&S,&EXPECT,&N
+         LCLC  &RETRY,&NEXT
+&RETRY   SETC  'R&SYSNDX'
+&NEXT    SETC  'N&SYSNDX'
+         ESTAE EXIT,PARAM=&RETRY
+         &INS  &R,&M,&S
+         ESTAE 0
+         AIF   ('&EXPECT' EQ 'NOTRAP').NOTRAP
+         WTO   'TESTCLT CASE &N DID NOT TRAP'
+         LA    11,8
+         B     &NEXT
+&RETRY   ESTAE 0
+         CLC   ABCODE,=X'0C7000'   S0C7 data exception
+         BE    &NEXT
+         CLC   ABCODE,=X'0000C7'   S0C7 as stored until #219 is fixed
+         BE    &NEXT
+         WTO   'TESTCLT CASE &N ENDED WITHOUT A S0C7 TRAP'
+         LA    11,8
+&NEXT    DS    0H
+         MEXIT
+.NOTRAP  ANOP
+         B     &NEXT
+&RETRY   ESTAE 0
+         WTO   'TESTCLT CASE &N TRAPPED'
+         LA    11,8
+&NEXT    DS    0H
+         MEND
+*
+TESTCLT  CSECT
+         STM   14,12,12(13)
+         LR    12,15
+         USING TESTCLT,12
+         LA    14,SA
+         ST    14,8(,13)
+         ST    13,4(,14)
+         LR    13,14
+         SR    11,11               Return code
+*
+*        CLT compares bits 32-63 of R1 with a word
+*
+         LG    5,R5VALUE           Low word 5, high word not zero
+         TRAPT CLT,5,8,W5,TRAP,1      5 = 5
+         TRAPT CLT,5,6,W5,NOTRAP,2    5 = 5
+         TRAPT CLT,5,4,W9,TRAP,3      5 < 9
+         TRAPT CLT,5,2,W9,NOTRAP,4    5 < 9
+         LG    7,R7VALUE           Low word X'FFFFFFFF'
+         TRAPT CLT,7,2,W5,TRAP,5      logical X'FFFFFFFF' > 5
+         TRAPT CLT,7,4,W5,NOTRAP,6    logical X'FFFFFFFF' > 5
+*
+*        CLGT compares bits 0-63 of R1 with a doubleword
+*
+         LG    6,R6VALUE           X'FFFFFFFF00000005'
+         TRAPT CLGT,6,2,D5,TRAP,7     logical high, low words equal
+         TRAPT CLGT,6,8,D5,NOTRAP,8   logical high, low words equal
+         TRAPT CLGT,6,8,R6VALUE,TRAP,9    equal
+         TRAPT CLGT,6,4,R6VALUE,NOTRAP,10 equal
+*
+         LR    15,11
+         L     13,4(,13)
+         L     14,12(,13)
+         LM    0,12,20(13)
+         BR    14
+*
+EXIT     DS    0H
+         USING *,15
+         USING SDWA,1
+         MVC   ABCODE,SDWACMPC     Completion code
+         L     0,SDWAPARM          Retry address
+         LA    15,4                Retry
+         BR    14
+ABCODE   DS    XL3
+         DROP  15,1
+*
+SA       DS    18F
+         DS    0D
+R5VALUE  DC    XL8'DEADBEEF00000005'
+R6VALUE  DC    XL8'FFFFFFFF00000005'
+R7VALUE  DC    XL8'00000000FFFFFFFF'
+D5       DC    XL8'0000000000000005'
+W5       DC    F'5'
+W9       DC    F'9'
+         IHASDWA ,
+         END
