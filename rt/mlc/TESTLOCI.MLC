@@ -1,0 +1,263 @@
+***********************************************************************
+*
+* Test the load and store on condition instructions added by the
+* z13 load/store-on-condition facility 2: LOCHI, LOCGHI, LOCHHI,
+* LOCFH, LOCFHR and STOCFH. Issue #978.
+*
+* All six operate on general registers. The "high" forms write the
+* high-order half (bits 0-31) and must leave the low-order half
+* (bits 32-63) unchanged.
+*
+* Each instruction runs with a mask that does not match the condition
+* code, which must leave its target unchanged, and with a mask that
+* matches. The checks also show that only the intended half of a
+* register changes, that immediates are sign extended, that the
+* condition code is not disturbed, and that a store leaves the bytes
+* on either side of its four-byte target alone.
+*
+* Return code: 0 every instruction gave the expected result
+*              8 an instruction failed; a WTO names it
+*
+***********************************************************************
+TESTLOCI CSECT
+         STM   14,12,12(13)
+         LR    12,15
+         USING TESTLOCI,12
+         LA    14,SA
+         ST    14,8(,13)
+         ST    13,4(,14)
+         LR    13,14
+*
+*        LOCHI sets bits 32-63 to the sign-extended immediate
+*
+         LG    2,ZERO
+         CR    0,0                 CC0
+         LOCHI 2,-2,7              mask excludes CC0: no change
+         CG    2,ZERO
+         BNE   FLOCHI
+         LOCHI 2,-2,8              mask includes CC0
+         CG    2,EXPLOCHI
+         BNE   FLOCHI
+         LG    2,ZERO
+         LOCHI 2,-2,0              mask 0 never acts
+         CG    2,ZERO
+         BNE   FLOCHI
+*
+*        LOCHI sign extension: -1, -32768 and 32767
+*
+         LG    2,POISON
+         LOCHI 2,-1,8
+         CG    2,EXPLOCH1
+         BNE   FLOCHI
+         LG    2,POISON
+         LOCHI 2,-32768,8
+         CG    2,EXPLOCH2
+         BNE   FLOCHI
+         LG    2,POISON
+         LOCHI 2,32767,8
+         CG    2,EXPLOCH3
+         BNE   FLOCHI
+*
+*        LOCHI leaves the condition code alone
+*
+         CR    0,0                 CC0
+         LOCHI 2,-2,8
+         BC    8,LOCHIOK            still CC0
+         B     FLOCHI
+LOCHIOK  EQU   *
+*
+*        LOCGHI sets bits 0-63 to the sign-extended immediate
+*
+         LG    3,ZERO
+         CR    0,0
+         LOCGHI 3,-2,7
+         CG    3,ZERO
+         BNE   FLOCGHI
+         LOCGHI 3,-2,8
+         CG    3,EXPLOCGH
+         BNE   FLOCGHI
+         LG    3,ZERO
+         LOCGHI 3,-2,0             mask 0 never acts
+         CG    3,ZERO
+         BNE   FLOCGHI
+*
+*        LOCGHI sign extension: -1 fills all 64 bits
+*
+         LG    3,POISON
+         LOCGHI 3,-1,8
+         CG    3,EXPLOCG1
+         BNE   FLOCGHI
+*
+*        LOCHHI sets bits 0-31 to the sign-extended immediate
+*
+         LG    4,ZERO
+         CR    0,0
+         LOCHHI 4,-2,7
+         CG    4,ZERO
+         BNE   FLOCHHI
+         LOCHHI 4,-2,8
+         CG    4,EXPLOCHH
+         BNE   FLOCHHI
+         LG    4,ZERO
+         LOCHHI 4,-2,0             mask 0 never acts
+         CG    4,ZERO
+         BNE   FLOCHHI
+*
+*        LOCHHI sign extension and low-half preservation
+*
+         LG    4,POISON
+         LOCHHI 4,-1,8
+         CG    4,EXPLOCH4
+         BNE   FLOCHHI
+*
+*        LOCFH loads bits 0-31 from storage
+*
+         LG    5,ZERO
+         CR    0,0
+         LOCFH 5,WORD,7
+         CG    5,ZERO
+         BNE   FLOCFH
+         LOCFH 5,WORD,8
+         CG    5,EXPLOCFH
+         BNE   FLOCFH
+*
+*        LOCFH leaves the low half of the register alone
+*
+         LG    5,POISON
+         LOCFH 5,WORD,8
+         CG    5,EXPLOCFH2
+         BNE   FLOCFH
+*
+*        LOCFHR copies bits 0-31 of R2 to bits 0-31 of R1
+*
+         LG    6,ZERO
+         LG    7,SOURCE
+         CR    0,0
+         LOCFHR 6,7,7
+         CG    6,ZERO
+         BNE   FLOCFHR
+         LOCFHR 6,7,8
+         CG    6,EXPLOCFR
+         BNE   FLOCFHR
+*
+*        LOCFHR must take the high half of R2, not the low half,
+*        and must leave the low half of R1 alone
+*
+         LG    6,POISON
+         LG    7,SPLIT
+         LOCFHR 6,7,8
+         CG    6,EXPLOCFR2
+         BNE   FLOCFHR
+*
+*        LOCFHR with R1 = R2 is a no-op
+*
+         LG    6,SPLIT
+         LOCFHR 6,6,8
+         CG    6,SPLIT
+         BNE   FLOCFHR
+*
+*        STOCFH stores bits 0-31 of R1
+*
+         LG    8,SOURCE
+         CR    0,0
+         STOCFH 8,OUT,7
+         CLC   OUT,ZERO
+         BNE   FSTOCFH
+         CR    0,0
+         STOCFH 8,OUT,8
+         CLC   OUT,SOURCE
+         BNE   FSTOCFH
+*
+*        STOCFH must not disturb the bytes around its target
+*
+         MVC   GUARD,GUARDINIT
+         STOCFH 8,OUT,8
+         CLC   GUARD,GUARDINIT
+         BNE   FSTOCFH
+*
+*        Mask for CC1 acts, mask for CC0 does not
+*
+         LHI   1,-1
+         LTR   1,1                 CC1
+         LG    2,ZERO
+         LOCHI 2,-2,8              mask is CC0: no change
+         CG    2,ZERO
+         BNE   FLOCHI
+         LHI   1,-1
+         LTR   1,1                 CC1 again
+         LOCHI 2,-2,4              mask is CC1: acts
+         CG    2,EXPLOCHI
+         BNE   FLOCHI
+*
+*        Mask for CC2 acts, mask for CC1 does not
+*
+         LHI   1,1
+         LTR   1,1                 CC2
+         LG    2,ZERO
+         LOCHI 2,-2,4              mask is CC1: no change
+         CG    2,ZERO
+         BNE   FLOCHI
+         LHI   1,1
+         LTR   1,1                 CC2 again
+         LOCHI 2,-2,2              mask is CC2: acts
+         CG    2,EXPLOCHI
+         BNE   FLOCHI
+*
+*        Mask for CC3 acts, mask for CC2 does not
+*
+         L     1,MAXINT
+         AHI   1,1                 CC3 overflow
+         LG    2,ZERO
+         LOCHI 2,-2,2              mask is CC2: no change
+         CG    2,ZERO
+         BNE   FLOCHI
+         L     1,MAXINT
+         AHI   1,1                 CC3 again
+         LOCHI 2,-2,1              mask is CC3: acts
+         CG    2,EXPLOCHI
+         BNE   FLOCHI
+*
+         SR    15,15
+         B     EXIT
+*
+FLOCHI   WTO   'TESTLOCI LOCHI FAILED'
+         B     EXIT8
+FLOCGHI  WTO   'TESTLOCI LOCGHI FAILED'
+         B     EXIT8
+FLOCHHI  WTO   'TESTLOCI LOCHHI FAILED'
+         B     EXIT8
+FLOCFH   WTO   'TESTLOCI LOCFH FAILED'
+         B     EXIT8
+FLOCFHR  WTO   'TESTLOCI LOCFHR FAILED'
+         B     EXIT8
+FSTOCFH  WTO   'TESTLOCI STOCFH FAILED'
+EXIT8    LA    15,8
+EXIT     L     13,4(,13)
+         L     14,12(,13)
+         LM    0,12,20(13)
+         BR    14
+*
+SA       DS    18F
+         DS    0D
+ZERO     DC    XL8'00'
+POISON   DC    XL8'A5A5A5A55A5A5A5A'
+SPLIT    DC    XL8'AAAAAAAA11111111'
+EXPLOCHI DC    XL8'00000000FFFFFFFE'
+EXPLOCH1 DC    XL8'A5A5A5A5FFFFFFFF'
+EXPLOCH2 DC    XL8'A5A5A5A5FFFF8000'
+EXPLOCH3 DC    XL8'A5A5A5A500007FFF'
+EXPLOCGH DC    XL8'FFFFFFFFFFFFFFFE'
+EXPLOCG1 DC    XL8'FFFFFFFFFFFFFFFF'
+EXPLOCHH DC    XL8'FFFFFFFE00000000'
+EXPLOCH4 DC    XL8'FFFFFFFF5A5A5A5A'
+EXPLOCFH DC    XL8'1234567800000000'
+EXPLOCFH2 DC   XL8'123456785A5A5A5A'
+EXPLOCFR2 DC   XL8'AAAAAAAA5A5A5A5A'
+EXPLOCFR DC    XL8'CAFEBABE00000000'
+SOURCE   DC    XL8'CAFEBABE00000001'
+WORD     DC    XL4'12345678'
+GUARDINIT DC  XL4'DEADBEEF'
+MAXINT   DC    F'2147483647'
+GUARD    DC    XL4'00'
+OUT      DC    XL4'00'
+         END
