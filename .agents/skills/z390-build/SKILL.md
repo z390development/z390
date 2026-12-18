@@ -68,6 +68,6 @@ A case or fixture the plan names as a drop under the z390 skill is removed. That
 
 Do not reformat or refactor code the specification or the plan leaves unchanged.
 
-A plain-text file this build writes ends with a line-end marker (CR, LF, or CRLF), as the z390 skill requires. Before calling the build done, collect the added and modified files that are not gitignored, and run `bash/checktextfiles` and `bat/CheckTextFiles.PS1` on that list when that flavour can start. An empty argument list keeps the checkers' current behaviour of scanning every tracked file. A missing final line-end on a file in that list means the build is not done.
+A plain-text file this build writes ends with a line-end marker (CR, LF, or CRLF), as the z390 skill requires. Before calling the build done, run `bash/checktextfiles '*Changed'` and `bat/CheckTextFiles.PS1 *Changed` when that flavour can start. An omitted argument, or `*All`, keeps the checkers' current behaviour of scanning every tracked file. A missing final line-end on a file `*Changed` checks means the build is not done.
 
 Before calling the build done, state what was run, the result, and what was not run. An unrun check is not a pass.
