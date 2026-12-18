@@ -3,8 +3,7 @@ name: z390-review
 description: >-
   Reviews z390 pull requests through six lenses: defect registration,
   maintenance documentation, doc-folder documentation, regression testing,
-  correctness and completeness, and security. Stays on the change at hand except when
-  searching for comparable issues. Reads keyed comments before each pass, assigns
+  correctness and completeness, and security. Stays on the change at hand, except for the searches this skill names. Reads keyed comments before each pass, assigns
   each finding a key and a status, and on a follow-up reports whether open
   findings are resolved, reopens a resolved finding that stands again, and
   records a new finding in a new GitHub comment. On a follow-up, a status
@@ -51,7 +50,7 @@ When a case is governed by an IBM manual, obtain that copy as the z390 skill des
 
 ## Scope
 
-For every lens except the Lens 5 four-look search child and the Lens 5 copy child, restrict the review to the changes at hand. The four-look search child looks for comparable issues, reverted changes, duplicate tests, and places that use a changed file. The copy child looks for an existing routine a new routine copies. The z390 code base has considerable technical debt. Going beyond the change at hand easily deteriorates into an attempt to flag everything.
+For every lens except the Lens 5 four-look search child and the Lens 5 copy child, restrict the review to the changes at hand. Those two children stay inside the searches this skill names. The z390 code base has considerable technical debt. Going beyond the change at hand easily deteriorates into an attempt to flag everything.
 
 Run the findings manager for every step below that reads or writes a finding comment. The scripts are `scripts/z390-findings-manager.sh` and `scripts/z390-findings-manager.ps1`, in the directory that contains this skill. On Windows, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When PowerShell itself cannot be started, start the bash script. On any other system, start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, the one named for that system is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried. When neither interpreter can start the script, the step has failed. The diagnosis names both attempts and includes the error from each. That diagnosis is not posted to GitHub.
 
@@ -67,11 +66,11 @@ If completeness returns cases it cannot judge without a manual, stop. Obtain the
 
 Order the findings of this review in descending order of severity; not by lens. There is no per-lens meets or does-not-meet line, and no need to report in lens order. Severity order is Must-fix, then Suggestion, then Nit. Within one severity, sort by lens number. A finding does not report its lens number. A lens that returns no findings adds nothing. The ordering is per review. An existing finding from a prior review keeps its key and is not reordered. When every lens returns none, a first review says there are no findings. A follow-up reports each previously Open finding, and each Resolved finding that stands again, in key order, and then the new findings of this review in severity order.
 
-Do not comment on unchanged code except in the Lens 5 four-look search child and the Lens 5 copy child. The four-look search child does so only to locate a comparable issue, an existing test that a new test duplicates, or a place that uses a changed file and is made wrong by that change. The copy child does so only to locate an existing routine that a new routine copies.
+Do not comment on unchanged code except in the Lens 5 four-look search child and the Lens 5 copy child. Those two children do so only for the searches this skill names.
 
 Every finding is preceded by a short abstract. The abstract states the nature of the finding and its context, so that the remaining technical text is intelligible to the human reader.
 
-Every finding has a severity: Must-fix, Suggestion, or Nit. A finding that breaks a hard constraint stated in this skill is a Must-fix. Any other finding is a Suggestion or a Nit. Between Suggestion and Nit, ask. Do not choose. A comparable issue that has no issue filed is a Suggestion only.
+Every finding has a severity: Must-fix, Suggestion, or Nit. A finding that breaks a hard constraint stated in this skill is a Must-fix. Any other finding is a Suggestion or a Nit. The reviewer chooses between those two from the context. A comparable issue that has no issue filed is a Suggestion only.
 
 Every finding has a key and a status. The key is the letter F and a positive decimal number, with no leading zero. The key is not an issue number. The status is Open or Resolved. A subagent does not assign a key. The key precedes the abstract.
 
@@ -201,21 +200,25 @@ A new function, method, or routine follows the over-engineering rule in the z390
 
 This child does not read the skill file. Each look below is one query. Report the first match, with path and line, or report none. Do not open a match into a further review. Do not run a query outside these four looks.
 
-Look for a change that reverts work already on the base branch. Documentation, version text, or any other edit that a merged change already landed, and that this diff overwrites or drops, fails this lens. A new test script that removes a test already in the groovy collection fails it on the same grounds.
+The branch point is the merge-base of the base branch and the change under review. The later commits are the commits on the base branch that are not ancestors of that merge-base. Look only at those later commits, and only in a file this change edits. Compare that file as this change leaves it with the same file on the base branch. This look fails when the change drops or overwrites a line that one of those later commits added or altered, including documentation and version text. A file this change does not edit is outside this look. A commit that is already an ancestor of the merge-base is outside this look. Report the first such line, with the path, the line, and the later commit.
 
 Look for a test the change adds that duplicates a test already in the groovy collection. Two tests are duplicates when they exercise the same condition, the same inputs, or the same expected result, including when their source text differs. Name the existing test and its path.
 
+The search must be limited to the collection of groovy scripts.
+
 Judge overwriting, deleting, and duplicating of test cases from the groovy collection only. The z390 skill records that the bat and bash collections duplicate that suite.
 
-Follow each changed file to the places that use it. A place that was not edited is still in scope when the change makes that use wrong. Check the paired script that must stay in step with the changed file. Name the file and the use that is now wrong.
+Search for callers only in program code and scripts. Do not search documentation. Search only when an exposed function, routine, or method has a change to its interface. The interface and the side effects are documented in the routine header. A change that leaves its routine's interface unaltered does not warrant a search for impact on callers. Check the paired script that must stay in step with the changed file. Name the file and the use that is now wrong.
 
-Check the code base for a comparable issue that may have escaped notice. Report it with a precise source location: path within the repo, file, and line number.
+Check the program for a comparable issue that may have escaped notice. The program is the program code and scripts of the change under review. Report it with a precise source location: path within the repo, file, and line number.
 
 ### Copy
 
 This child reads the diff. It does not read the skill file. The look below is one query. Report the first match, with path and line, or report none. Name the new routine that match belongs to. Do not open a match into a further review. Do not run a query outside this look. Do not run the other four looks.
 
 Look for an existing routine a new routine copies. That match is a result for the parent to pass to the over-engineering child. It is not a clone finding.
+
+The search for an existing routine is limited to the changed file that contains the new routine.
 
 ## Lens 6: Security
 
