@@ -1,0 +1,117 @@
+*********************************************************************
+* z390 - Mainframe assembler and execution engine
+* Copyright (C) 2021 z390 Assembler LLC
+*
+* This file is part of z390.
+*
+* z390 is free software; you can redistribute it and/or modify
+* it under the terms of the GNU General Public License as published by
+* the Free Software Foundation; either version 2 of the License, or
+* (at your option) any later version.
+* z390 is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+* GNU General Public License for more details.
+*
+* You should have received a copy of the GNU General Public License
+* along with this program; if not, see https://www.gnu.org/licenses.
+*********************************************************************
+* RPI 971 - AW/AU add unnormalized HFP must shift the smaller operand
+*           fully out when the characteristic difference reaches the
+*           mantissa width. Before the fix the Java shift count wrapped
+*           modulo the register width (64 for AW, 32 for AU) and the
+*           digits that should have been shifted out came back.
+*
+* AW (long, 14-digit fraction): adding each input to MAGIC
+* X'4E00000000000000' must leave only difference-13 with a 1 in the
+* low digit; differences 14 through 22 must be a true zero.
+*
+* AU (short, 6-digit fraction): adding each input to MAGIS X'4E000000'
+* must leave only difference-5 with a 1 in the low digit; differences
+* 6 through 10 must be a true zero.
+*
+* Each result is converted to hex and written with WTO so the run-time
+* test frameworks compare the console lines against TESTAWU1.TF1.
+*********************************************************************
+R0       EQU   0
+R2       EQU   2
+R4       EQU   4
+TESTAWU1 SUBENTRY
+         WTO   'TESTAWU1 AW/AU ADD UNNORMALIZED HFP - RPI 971'
+*********************************************************************
+*        AW - add unnormalized long, 10 inputs, difference 13 to 22
+*********************************************************************
+         LA    R2,AWIN
+         LA    R4,10
+AWLOOP   DS    0H
+         LD    R0,0(,R2)            the input, a long float
+         AW    R0,MAGIC             add unnormalized to magic
+         STD   R0,AWRES             store the 8 byte result
+         MVC   PD4,AWRES            convert the high 4 bytes to hex
+         UNPK  UNPK9(9),PACK5(5)
+         TR    UNPK9(8),HEXTAB
+         MVC   AWHEX(8),UNPK9
+         MVC   PD4,AWRES+4          convert the low 4 bytes to hex
+         UNPK  UNPK9(9),PACK5(5)
+         TR    UNPK9(8),HEXTAB
+         MVC   AWHEX+8(8),UNPK9
+         WTO   MF=(E,AWWTO)
+         LA    R2,8(,R2)
+         BCT   R4,AWLOOP
+*********************************************************************
+*        AU - add unnormalized short, 6 inputs, difference 5 to 10
+*********************************************************************
+         LA    R2,AUIN
+         LA    R4,6
+AULOOP   DS    0H
+         LE    R0,0(,R2)            the input, a short float
+         AU    R0,MAGIS             add unnormalized to magic
+         STE   R0,AURES             store the 4 byte result
+         MVC   PD4,AURES            convert the 4 bytes to hex
+         UNPK  UNPK9(9),PACK5(5)
+         TR    UNPK9(8),HEXTAB
+         MVC   AUHEX(8),UNPK9
+         WTO   MF=(E,AUWTO)
+         LA    R2,4(,R2)
+         BCT   R4,AULOOP
+         WTO   'TESTAWU1 ENDED OK'
+         SUBEXIT
+*********************************************************************
+*        constants and work areas
+*********************************************************************
+         DS    0D
+MAGIC    DC    X'4E00000000000000'  long magic, characteristic 4E
+AWIN     DC    X'411AD7F200000000'  difference 13
+         DC    X'401AD7F200000000'  difference 14
+         DC    X'3F1AD7F200000000'  difference 15
+         DC    X'3E1AD7F200000000'  difference 16
+         DC    X'3D1AD7F200000000'  difference 17
+         DC    X'3C1AD7F200000000'  difference 18
+         DC    X'3B1AD7F200000000'  difference 19
+         DC    X'3A1AD7F200000000'  difference 20
+         DC    X'391AD7F200000000'  difference 21
+         DC    X'381AD7F200000000'  difference 22
+MAGIS    DC    X'4E000000'          short magic, characteristic 4E
+AUIN     DC    X'49100000'          difference 5
+         DC    X'48100000'          difference 6
+         DC    X'47100000'          difference 7
+         DC    X'46100000'          difference 8
+         DC    X'45100000'          difference 9
+         DC    X'44100000'          difference 10
+AWWTO    DC    AL2(AWEND-*,0)       WTO message length and flags
+         DC    C'AW '
+AWHEX    DC    CL16' '
+AWEND    EQU   *
+AUWTO    DC    AL2(AUEND-*,0)       WTO message length and flags
+         DC    C'AU '
+AUHEX    DC    CL8' '
+AUEND    EQU   *
+AWRES    DS    CL8
+AURES    DS    CL4
+PACK5    DS    0CL5
+PD4      DS    CL4
+         DC    X'00'                pad for UNPK sign nibble
+UNPK9    DS    CL9
+HEXTAB   DC    240X'00',C'0123456789ABCDEF'
+         LTORG
+         END   TESTAWU1

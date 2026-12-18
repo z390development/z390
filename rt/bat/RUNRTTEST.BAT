@@ -19,6 +19,13 @@ call bat\ASMLG %z_TraceMode% rt\test\TESTAIN2 notiming stats bal noloadhigh %1 %
 call bat\ASMLG %z_TraceMode% rt\test\TESTAIN3 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
 call bat\ASMLG %z_TraceMode% rt\test\TESTASM1 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
 call bat\ASMLG %z_TraceMode% rt\test\TESTASM2 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
+
+rem RPI 971 TESTAWU1 AW/AU add unnormalized - compare program WTO lines against TESTAWU1.TF1
+call bat\ASMLG %z_TraceMode% rt\test\TESTAWU1 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
+findstr /v /c:"EZ390" /c:"ABSOLUTELY NO WARRANTY" /c:"This is free software" /c:"under certain conditions" /c:"SYSMAC(" rt\test\TESTAWU1.LOG > rt\test\TESTAWU1.TMP
+fc rt\test\TESTAWU1.TMP rt\test\TESTAWU1.TF1 > nul || goto error
+del rt\test\TESTAWU1.TMP
+
 call bat\ASMLG %z_TraceMode% rt\test\TESTCAL1 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
 call bat\ASMLG %z_TraceMode% rt\test\TESTCAL2 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
 call bat\ASMLG %z_TraceMode% rt\test\TESTCDE1 notiming stats bal noloadhigh %1 %2 %3 %4 %5 %6 %7 %8 %9 || goto error
