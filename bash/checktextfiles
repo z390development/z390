@@ -17,11 +17,15 @@
 # below 0x20 is, including NUL and SUB (Ctrl-Z). Each hit reports the
 # count and the first offset.
 #
-# Tracked paths come from git ls-files. Attribute values come from
+# With no arguments, tracked paths come from git ls-files. An empty
+# argument list scans every tracked file. With one or more paths, only
+# those paths are checked. A listed path that is not tracked is checked
+# when it exists as a regular file and is not gitignored. A listed path
+# that is gitignored is skipped. Attribute values come from
 # git check-attr so matching follows Git's .gitattributes rules. System
 # and global attribute files are not consulted.
 #
-#   bash/check_text_files
+#   bash/checktextfiles [path...]
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line
 # ending, an unreadable path, or a git failure was reported, 2 when this
@@ -29,12 +33,6 @@
 #
 # Requires bash 3.2 or newer, plus git, od, awk, and sort. od reads every
 # byte, including NUL, which line-oriented tools would skip.
-
-if [ "$#" -ne 0 ]; then
-    echo "check_text_files: no arguments expected" >&2
-    echo "usage: bash/check_text_files" >&2
-    exit 1
-fi
 
 export LC_ALL=C
 set -u
@@ -137,33 +135,79 @@ is_plain_text() {
     esac
 }
 
-if ! run_git "$tmp/ls-files" "$tmp/ls-files.err" ls-files -s -z; then
-    rc=$?
-    detail=$(tr '\n' ' ' < "$tmp/ls-files.err" | sed 's/[[:space:]]*$//')
-    echo "git ls-files -s -z failed ($rc): $detail" >&2
-    exit 1
-fi
+# Report whether git ignores one path.
+# Input is the path in $1. Output is status 0 when git ignores the path,
+# and status 1 when it does not. It has no side effects.
+# It runs git check-ignore from this checkout.
+path_ignored() {
+    git -c "core.attributesFile=" check-ignore -q -- "$1"
+}
 
-# ls-files -s -z records are "<mode> <object> <stage>\t<path>\0".
 # entries keeps path and mode. paths is the NUL list fed to check-attr.
+# listed_missing holds a listed path that cannot be read.
 : > "$tmp/entries"
 : > "$tmp/paths"
-while IFS= read -r -d '' record || [ -n "$record" ]; do
-    if [ -z "$record" ]; then
-        continue
+: > "$tmp/listed_missing"
+
+if [ "$#" -eq 0 ]; then
+    # An empty argument list scans every tracked file.
+    if ! run_git "$tmp/ls-files" "$tmp/ls-files.err" ls-files -s -z; then
+        rc=$?
+        detail=$(tr '\n' ' ' < "$tmp/ls-files.err" | sed 's/[[:space:]]*$//')
+        echo "git ls-files -s -z failed ($rc): $detail" >&2
+        exit 1
     fi
-    case $record in
-        *$'\t'*) ;;
-        *)
-            echo "git ls-files returned a record without a path" >&2
+
+    # ls-files -s -z records are "<mode> <object> <stage>\t<path>\0".
+    while IFS= read -r -d '' record || [ -n "$record" ]; do
+        if [ -z "$record" ]; then
+            continue
+        fi
+        case $record in
+            *$'\t'*) ;;
+            *)
+                echo "git ls-files returned a record without a path" >&2
+                exit 1
+                ;;
+        esac
+        mode=${record%% *}
+        path=${record#*$'\t'}
+        printf '%s%s%s\n' "$path" "$sep" "$mode" >> "$tmp/entries"
+        printf '%s\0' "$path" >> "$tmp/paths"
+    done < "$tmp/ls-files"
+else
+    # One or more paths: check only those paths.
+    # path is one listed path. mode is its tracked mode, or 100644 for an
+    # untracked regular file. record is the ls-files line for a tracked path.
+    for path in "$@"; do
+        path=${path#./}
+        path=${path//\\//}
+        if path_ignored "$path"; then
+            continue
+        fi
+        record=
+        if run_git "$tmp/ls-one" "$tmp/ls-one.err" ls-files -s -- "$path"; then
+            record=$(cat "$tmp/ls-one")
+            record=${record%$'\n'}
+            record=${record%$'\r'}
+        else
+            rc=$?
+            detail=$(tr '\n' ' ' < "$tmp/ls-one.err" | sed 's/[[:space:]]*$//')
+            echo "git ls-files -s -- $path failed ($rc): $detail" >&2
             exit 1
-            ;;
-    esac
-    mode=${record%% *}
-    path=${record#*$'\t'}
-    printf '%s%s%s\n' "$path" "$sep" "$mode" >> "$tmp/entries"
-    printf '%s\0' "$path" >> "$tmp/paths"
-done < "$tmp/ls-files"
+        fi
+        if [ -n "$record" ]; then
+            mode=${record%% *}
+        elif [ -f "./$path" ]; then
+            mode=100644
+        else
+            printf '%s\n' "$path: cannot read file" >> "$tmp/listed_missing"
+            continue
+        fi
+        printf '%s%s%s\n' "$path" "$sep" "$mode" >> "$tmp/entries"
+        printf '%s\0' "$path" >> "$tmp/paths"
+    done
+fi
 
 # check-attr -z repeats path, attribute, value as three NUL fields.
 # A record whose field count is not a multiple of 3 is fatal.
@@ -240,6 +284,9 @@ LC_ALL=C sort -t "$sep" -k1,1 "$tmp/attrs" > "$tmp/attrs.sorted"
 : > "$tmp/hits"
 : > "$tmp/missing"
 : > "$tmp/unreadable"
+if [ -s "$tmp/listed_missing" ]; then
+    cat "$tmp/listed_missing" >> "$tmp/unreadable"
+fi
 checked=0
 skipped_empty=0
 skipped_not_text=0

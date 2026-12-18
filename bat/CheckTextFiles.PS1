@@ -16,18 +16,25 @@
 # below 0x20 is, including NUL and SUB (Ctrl-Z). Each hit reports the
 # count and the first offset.
 #
-# Tracked paths come from git ls-files. Attribute values come from
+# With no arguments, tracked paths come from git ls-files. An empty
+# argument list scans every tracked file. With one or more paths, only
+# those paths are checked. A listed path that is not tracked is checked
+# when it exists as a regular file and is not gitignored. A listed path
+# that is gitignored is skipped. Attribute values come from
 # git check-attr so matching follows Git's .gitattributes rules. System
 # and global attribute files are not consulted.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File bat\check_text_files.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File bat\CheckTextFiles.PS1 [path...]
 #
 # Exit 0 when nothing was reported, 1 when a control byte, a missing line
 # ending, an unreadable path, or a git failure was reported, 2 when this
 # directory is not a checkout with .gitattributes.
 
 [CmdletBinding()]
-param()
+param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$Path
+)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -264,6 +271,109 @@ function Invoke-GitRaw {
     }
 }
 
+# Test-GitIgnored
+#   in:      repo path and one listed path.
+#   out:     $true when git ignores the path, otherwise $false.
+#   purpose: skip a listed path that is gitignored.
+#   flow:    git check-ignore -q. Exit 0 means ignored. Exit 1 means not ignored.
+function Test-GitIgnored([string]$Repo, [string]$ListedPath) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'
+    $psi.Arguments = '-c core.attributesFile= check-ignore -q -- "' + $ListedPath.Replace('"', '\"') + '"'
+    $psi.WorkingDirectory = $Repo
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    foreach ($name in @('GIT_DIR', 'GIT_WORK_TREE')) {
+        if ($psi.EnvironmentVariables.ContainsKey($name)) {
+            $psi.EnvironmentVariables.Remove($name)
+        }
+    }
+    $psi.EnvironmentVariables['GIT_ATTR_NOSYSTEM'] = '1'
+    $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    try {
+        try {
+            [void]$proc.Start()
+        }
+        catch {
+            Write-Err "git check-ignore failed: $($_.Exception.Message)"
+            exit 1
+        }
+        $proc.WaitForExit()
+        if ($proc.ExitCode -eq 0) { return $true }
+        if ($proc.ExitCode -eq 1) { return $false }
+        Write-Err "git check-ignore failed ($($proc.ExitCode))"
+        exit 1
+    }
+    finally {
+        $proc.Dispose()
+    }
+}
+
+# Get-ListedFiles
+#   in:      repo path and the listed paths.
+#   out:     hashtable with Entries and Unreadable.
+#   purpose: check only the listed paths.
+#   flow:    skip a gitignored path. A tracked path keeps its ls-files mode.
+#            An untracked regular file is kept with mode 100644. Any other
+#            listed path that cannot be read is unreadable.
+function Get-ListedFiles([string]$Repo, [string[]]$Paths) {
+    $entries = New-Object System.Collections.Generic.List[object]
+    $unreadable = New-Object System.Collections.Generic.List[string]
+    foreach ($listed in $Paths) {
+        $path = $listed -replace '\\', '/'
+        if ($path.StartsWith('./')) { $path = $path.Substring(2) }
+        if (Test-GitIgnored $Repo $path) { continue }
+        $raw = Invoke-GitRaw -Repo $Repo -GitArgs @('ls-files', '-s', '-z', '--', $path)
+        $mode = $null
+        $pathBytes = [System.Text.Encoding]::UTF8.GetBytes($path)
+        foreach ($record in (Split-OnNul -Data $raw)) {
+            if ($record.Length -eq 0) { continue }
+            $tab = -1
+            for ($i = 0; $i -lt $record.Length; $i++) {
+                if ($record[$i] -eq 9) {
+                    $tab = $i
+                    break
+                }
+            }
+            if ($tab -lt 0) {
+                Write-Err 'git ls-files returned a record without a path'
+                exit 1
+            }
+            $metaLen = $tab
+            $metaBytes = New-Object byte[] $metaLen
+            if ($metaLen -gt 0) {
+                [Array]::Copy($record, 0, $metaBytes, 0, $metaLen)
+            }
+            $pathLen = $record.Length - $tab - 1
+            $pathBytes = New-Object byte[] $pathLen
+            if ($pathLen -gt 0) {
+                [Array]::Copy($record, $tab + 1, $pathBytes, 0, $pathLen)
+            }
+            $mode = ((Convert-GitText $metaBytes) -split ' ', 2)[0]
+            $path = Convert-GitText $pathBytes
+        }
+        $full = Join-Path $Repo ($path -replace '/', '\')
+        if ($null -eq $mode) {
+            if (Test-Path -LiteralPath $full -PathType Leaf) {
+                $mode = '100644'
+            } else {
+                $unreadable.Add("${path}: cannot read file")
+                continue
+            }
+        }
+        $entries.Add([pscustomobject]@{
+            Mode      = $mode
+            Path      = $path
+            PathBytes = $pathBytes
+        })
+    }
+    return @{ Entries = $entries; Unreadable = $unreadable }
+}
+
 # Get-TrackedFiles
 #   in:      repo path.
 #   out:     list of { Mode, Path, PathBytes }, as one pipeline object.
@@ -386,12 +496,21 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
     exit 2
 }
 
-$entries = Get-TrackedFiles -Repo $repo
+# An empty argument list scans every tracked file. Otherwise check only the listed paths.
+$listedUnreadable = New-Object System.Collections.Generic.List[string]
+if ($null -eq $Path -or $Path.Count -eq 0) {
+    $entries = Get-TrackedFiles -Repo $repo
+} else {
+    $listed = Get-ListedFiles -Repo $repo -Paths $Path
+    $entries = $listed.Entries
+    foreach ($line in $listed.Unreadable) { $listedUnreadable.Add($line) }
+}
 $attrsByPath = Get-AttributeMap -Repo $repo -Entries $entries
 
 $controlHits = New-Object System.Collections.Generic.List[object]
 $missingEol = New-Object System.Collections.Generic.List[object]
 $unreadable = New-Object System.Collections.Generic.List[string]
+foreach ($line in $listedUnreadable) { $unreadable.Add($line) }
 $checked = 0
 $skippedEmpty = 0
 $skippedNotText = 0
