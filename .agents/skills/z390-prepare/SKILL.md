@@ -35,6 +35,8 @@ This skill runs only in Plan mode. If Plan mode is not active, stop. Do not swit
 
 Know which clone and which branch to use before proceeding.
 
+A development version on that local clone is a valid target for this plan.
+
 The clone counts as known when the chat states it. The branch counts as known when the chat states it. The open workspace and its current branch are not that statement.
 
 When the chat does not state the clone, obtain it from z390-config as the z390 skill describes. Do not ask that question in this skill. A task that does not need `nistcobol85` or `z390Archive` uses `clone.z390`. z390-config's own questions finish before this skill asks anything else.
@@ -48,6 +50,8 @@ Read the z390 skill before planning. That skill is the reference. A rule stated 
 Separate what is decided from what is still open. An open choice is a question in the chat. It is not a step in the plan. Wording that carries a stated choice is drafted in the plan. Confirming the plan accepts those drafts. Confirming the plan does not close a choice that was never asked.
 
 Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, and doc updates when that skill requires them.
+
+When the change makes an LLM-suite case or fixture unneeded under the z390 skill, the plan names that case and that fixture as a drop.
 
 Name the check that shows the result, and the result that shows it failed.
 

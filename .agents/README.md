@@ -35,7 +35,7 @@ Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. `t
 
 ## Regression cases
 
-One runner pair serves every such script: `skills/checks/run.sh` and `skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner. When that directory's skill has more than one script, each case names the script with `script:`. A case that omits `script:` uses the only script.
+One runner pair serves every such script: `skills/checks/run.sh` and `skills/checks/run.ps1`. Each script has one `checks` directory. The runner takes that directory. A new script adds cases. It does not add a runner. A case or fixture the z390 skill marks unneeded is dropped. When that directory's skill has more than one script, each case names the script with `script:`. A case that omits `script:` uses the only script.
 
 `cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The z390 skill states the section marker, the file results, and which files stay separate.
 

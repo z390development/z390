@@ -42,6 +42,8 @@ The z390 skill is `.agents/skills/z390/SKILL.md` in the clone that contains this
 
 Do not modify the product tree under review. The review reports. It does not fix the code.
 
+A development version of the change on a local clone is a valid target for this review.
+
 The parent reads the z390 skill and applies it throughout. A Lens 5 child uses the excerpt in its prompt. That skill holds the general z390 rules. A rule stated there applies even when this skill does not repeat it.
 
 The review uses the execution terms the z390 skill names.
@@ -92,7 +94,7 @@ The PR must refer to one or more issues.
 
 - Any issues referred to must be assigned to the programmer submitting the PR.
 - The PR must be assigned to the programmer submitting the PR.
-- Any linked issues must describe the problem or symptom being addressed.
+- Any linked issues must describe the problem or symptom being addressed, or the missing functionality being added. Missing functionality is not a defect. It is still a valid reason for an issue and a pull request. The linked issue text must give the completeness child enough of a handle to determine whether each change is covered by text in one of those issues.
 
 A change records its maintenance log as the z390 skill describes, for a new file and for an existing file. A missing log line, or a missing issue mark on a changed line of an existing file, fails this lens. A script, including groovy, does not record a maintenance log. A missing change log on a script does not fail this lens.
 
@@ -156,6 +158,8 @@ A test of a character constant or a built-in character function checks the chara
 
 An added file under `.agents` fails this lens when it is fixture data and the appropriate `fixtures.txt` could hold it as a section. The appropriate `fixtures.txt` is the one in the checks directory that data belongs to. A file the z390 skill keeps separate does not fail this lens.
 
+An LLM-suite case follows the keep-and-drop rule in the z390 skill. A leftover case whose condition a normal situation can no longer reach fails this lens. A new case whose only purpose is development of the skills, the scripts, or the files that go with them fails this lens. A fixture section or separate fixture file that no remaining case names fails this lens. When it is doubtful whether a case is still needed, stop for the parent. The parent asks the analyst.
+
 ## Lens 5: Correctness and completeness
 
 The change should fix the issue adequately, without over-engineering, and without adding unneeded complexity.
@@ -166,7 +170,7 @@ Lens 5 is four children: completeness, over-engineering, the four looks, and the
 
 This child reads the diff and the pasted excerpt. It does not read the skill file. It does not search the repo.
 
-Every part of the change must be called for by an issue the PR refers to. A part the linked issue does not call for fails this lens. A missing issue number on the PR, the change log, or a changed line in an existing file is left to Lens 1.
+Every part of the change must be called for by an issue the PR refers to. The linked issue text is the handle for that judgment. A part the linked issue does not call for fails this lens. A missing issue number on the PR, the change log, or a changed line in an existing file is left to Lens 1.
 
 A behavior the change adds or alters is sound when its result matches the rule that governs it. The rule is the Principles of Operation, the HLASM Language Reference, or the result the z390 skill names for that case. When that rule is read from an IBM manual, the child names the behavior it cannot judge and the book that governs it. The parent treats that report as the stop in the General section. Judge each changed behavior once. The cases are the operand forms and the contexts that appear in the changed lines. A form or a context the change does not add or alter is left as it stands. Where that behavior has a range, a count, or an absent case, also judge the first, the last, none, and more than one, by reading the changed code. A wrong result fails this lens. One of those four that the change can reach and does not handle fails this lens. Where the same changed behavior is implemented in more than one place in the diff, a fix that handles those places differently fails this lens. The test that covers the behavior belongs to Lens 4. This child reads that test.
 
@@ -194,7 +198,7 @@ A change to `cblc`, `cblcl`, or `cblclg` keeps the zCobol compile the z390 skill
 
 This child reads the pasted excerpt, the copied-routine result, and the `z390-diff-prep` stdout the parent pasted. It does not read the diff. It does not run git. It does not read the skill file. It does not search the repo.
 
-A new function, method, or routine follows the over-engineering rule in the z390 skill. That rule includes a theoretical transitional state, a separate path for each error when one catch-all meets the request, and a routine too small to be structure. A routine whose own comment says it has been vetted is already decided. A later pass leaves that routine as it stands. For each new routine this child receives one candidate from the copy child: a path and a line, or none. The copy child's match is that candidate for the new routine it names. For every other new routine the candidate is none. A clear clone, where a parameter produces the same effect and does not make the logic convoluted, fails this lens. Name the candidate and its path. A clear pile of parameters that makes the logic convoluted fails this lens. When it is doubtful which form is the clear one, stop for the parent. The parent asks the analyst. Do not fail that case as a clone, and do not choose. The first, the last, none, and more than one are judged by the completeness child.
+A new function, method, or routine follows the over-engineering rule in the z390 skill. That rule includes a theoretical transitional state, a separate path for each error when one catch-all meets the request, and a routine too small to be structure. When it is due to ask whether a distinct error text, or a remaining net around another handler, is a separate path, stop for the parent. The parent asks the analyst. Do not choose. A routine whose own comment says it has been vetted is already decided. A later pass leaves that routine as it stands. For each new routine this child receives one candidate from the copy child: a path and a line, or none. The copy child's match is that candidate for the new routine it names. For every other new routine the candidate is none. A clear clone, where a parameter produces the same effect and does not make the logic convoluted, fails this lens. Name the candidate and its path. A clear pile of parameters that makes the logic convoluted fails this lens. When it is doubtful which form is the clear one, stop for the parent. The parent asks the analyst. Do not fail that case as a clone, and do not choose. The first, the last, none, and more than one are judged by the completeness child.
 
 ### Searches
 

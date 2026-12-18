@@ -36,6 +36,8 @@ This skill runs only in Agent mode. If Agent mode is not active, stop. Do not sw
 
 Know which clone and which branch to use before proceeding.
 
+A development version on that local clone is a valid target for this build.
+
 The clone counts as known when the chat states it, or when the plan states it. The branch counts as known when the chat states it, or when the plan states it. The open workspace and its current branch are not that statement.
 
 When neither the chat nor the plan states the clone, obtain it from z390-config as the z390 skill describes. Do not ask that question in this skill. A task that does not need `nistcobol85` or `z390Archive` uses `clone.z390`. z390-config's own questions finish before this skill asks anything else.
@@ -61,6 +63,8 @@ If a commanded step fails, stop and report the result. Do not finish that step b
 Do not run `git add`, `git commit`, `git stash`, or `git push`. There is no exception. Do not open a pull request unless the chat asks for that.
 
 Do not drop or weaken a test to make a run pass.
+
+A case or fixture the plan names as a drop under the z390 skill is removed. That removal is not a drop to make a run pass.
 
 Do not reformat or refactor code the specification or the plan leaves unchanged.
 

@@ -146,7 +146,7 @@ A change does not add needless complexity.
 
 Do not build for a transitional state that is theoretical and not expected to surface in practice. A case the change can reach is still handled. That includes the first, the last, none, and more than one where the change has a range, a count, or an absent case.
 
-Do not give an error a separate path for each situation when one catch-all meets the request.
+Do not give an error a separate path for each situation when one catch-all meets the request. There is no generic rule for whether a distinct error text, or a remaining net around another handler, is a separate path. When that question is due, ask the analyst. Do not choose.
 
 A function, routine, or method that is too small creates a maze instead of structure. Do not split logic that way.
 
@@ -178,7 +178,7 @@ A script does not record a change in a maintenance log. Groovy is a script for t
 
 A routine is a functional unit of code in a program or a script. A function and a method are routines. A trap that is not embedded in a routine is a routine. A try construct that is not embedded in a routine is a routine. That construct is the try body together with its catch block, its finally block, or both. A trap, a catch block, or a finally block that is embedded in a routine is part of that routine. It is not a routine of its own. A trap that only names a function is still a routine. The named function is a separate routine.
 
-Every routine, function, or method has a header comment. The header states its purpose, functional where it can and technical where that clarifies, its inputs and outputs, its side effects, and a high-level overview of how it achieves its result. A side effect is a change that persists after the routine ends, other than a defined output. Side effects include a change to a global variable, a record written, and a record read. When there are no inputs, outputs, or side effects, the header says so.
+Every routine, function, or method has a header comment. The header states its purpose, functional where it can and technical where that clarifies, its inputs and outputs, its side effects, and a high-level overview of how it achieves its result. A side effect is a change that persists after the routine ends, other than a defined output. Side effects include a change to a global variable, a record written, and a record read. When there are no inputs, outputs, or side effects, the header says so. "No side effects" is valid only when none of the stated side effects occur. A declared side effect of any subcategory makes a "no side effects" claim an untruth.
 
 A large routine that has multiple blocks of logic has a short comment at the start of each block. That comment links the block to the overview in the header and adds the detail a reader needs for that block.
 
@@ -321,6 +321,10 @@ The bat and bash test collections duplicate the groovy suite.
 The regression test requirement applies to the z390 codebase. Scripts associated with an LLM-based tool have their own regression suite. It is separate from the groovy suite under `z390test/`, from the bat and bash collections that duplicate that suite, and from the `.RT` facility.
 
 The suite is implemented alongside the scripts. One runner pair serves every such script: `.agents/skills/checks/run.sh` and `.agents/skills/checks/run.ps1`. They stay the runner pair. Each script has one `checks` directory. The runner takes that directory. A new deterministic script has a bash file and a PowerShell file. Its cases go in that skill's `checks` directory. A new script adds cases. It does not add a runner. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
+
+A normal situation is what happens after a developer pulls the skills and scripts, and the files that go with them, to that developer's local clone. A normal situation includes every machine and operating system the skills support. What happens during development of those skills, scripts, and files is not a normal situation. A case stays while a normal situation can still reach the condition it names. A case is dropped when that condition can no longer occur in a normal situation. A case whose only purpose is development of the skills, the scripts, or the files that go with them is not added. A fixture section, or a separate fixture file, that no remaining case names is dropped with that case. A selftest catalog stays while it still matches the runner. When it is doubtful whether a case is still needed, ask the analyst. Do not choose.
+
+A prepare, build, or review cycle may run against a development version of the skills and scripts, and the files that go with them, on a local clone. That development version is a valid target for the cycle. The keep-and-drop rule still judges a case against a normal situation.
 
 `cases.txt` holds every case. A `name:` line starts each case. The other fields are `key: value`, one field per line. A blank line separates cases. The list is not JSON. A case has the argument list, an optional stdin fixture, an optional starting file, the expected exit code, the expected stdout, the expected stderr text, and the required file result: unchanged, not created, or matching a saved result. When the skill has more than one script, the case names the script with `script:`. A case that omits `script:` uses the only script in that directory. `cases.txt` is the case list. It is not test data.
 
