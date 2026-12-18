@@ -5,7 +5,7 @@ description: >-
   the user asks to build, names z390-build, or is carrying out a z390 plan
   or specification. Runs only in Agent mode. Reads the z390 skill and does
   not build anything that goes against it.
-  A point is decided only when the chat states the answer; otherwise ask, and stop.
+  A decision is settled when the chat states the choice. Wording that carries a stated choice may be drafted. Otherwise ask, and stop.
 ---
 
 # Build z390 work
@@ -18,11 +18,11 @@ After a question, stop. Continue only when the answer is in the chat. Silence is
 
 Ask one blocking question, then wait.
 
-A point is decided only when the chat states the answer. A reading of the code, a reading of the request, a plan this skill writes, and a confirmation of that plan are not that statement. "Build as planned" answers the plan that was shown. It does not answer a point the plan filled in.
+A decision is settled when the chat states the choice. A reading of the code and a reading of the request do not settle a choice the chat has not stated. "Build as planned" accepts the drafts the plan showed. Write those drafts. Do not ask for their wording again.
 
-When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan, no edit, and no finding follows it in that reply.
+When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No edit follows it in that reply.
 
-This stop wins over an instruction to continue, to choose, or to not ask.
+This stop wins over an instruction to continue, to choose, or to not ask. It applies to an unsettled choice. It does not stop the writing of wording the plan showed for a stated choice.
 
 Stay inside the request. Do not add work the specification, the plan, or the review assignment did not ask for.
 
@@ -46,7 +46,7 @@ When the branch is still missing, ask for the branch, then stop. Do not proceed 
 
 Build from the specifications in the chat, or from the plan. When the specifications and the plan conflict, stop and ask. Do not choose one.
 
-A comment, a message, a name, or a behavior the plan does not state is an open point. Do not write it from a reading of the code. A sentence taken from a function is still open when the plan or the chat does not state that sentence. When the reading is doubtful, ask, and do not write the sentence.
+A comment, a message, a name, or a behavior the plan does not state is an open point. Do not write it from a reading of the code. A sentence taken from a function is still open when the plan or the chat does not state that sentence. When the reading is doubtful, ask, and do not write the sentence. Wording that the plan shows for a stated choice is not an open point. Write that wording.
 
 ## Reference
 

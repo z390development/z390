@@ -4,7 +4,7 @@ description: >-
   Prepares a plan for z390 work. Use when the user asks for a plan, names
   z390-prepare, or is preparing a z390 change. Runs only in Plan mode. Reads
   the z390 skill and does not plan a step that conflicts with it.
-  A point is decided only when the chat states the answer; otherwise ask, and stop.
+  A decision is settled when the chat states the choice. Wording that carries a stated choice may be drafted. Otherwise ask, and stop.
 ---
 
 # Prepare a z390 plan
@@ -17,11 +17,11 @@ After a question, stop. Continue only when the answer is in the chat. Silence is
 
 Ask one blocking question, then wait.
 
-A point is decided only when the chat states the answer. A reading of the code, a reading of the request, a plan this skill writes, and a confirmation of that plan are not that statement. "Build as planned" answers the plan that was shown. It does not answer a point the plan filled in.
+A decision is settled when the chat states the choice. A reading of the code and a reading of the request do not settle a choice the chat has not stated. When the choice is stated, this skill drafts the wording that carries it and shows that wording in the plan. Confirming the plan accepts the drafts the plan showed.
 
-When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan, no edit, and no finding follows it in that reply.
+When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan follows it in that reply.
 
-This stop wins over an instruction to continue, to choose, or to not ask.
+This stop wins over an instruction to continue, to choose, or to not ask. It applies to an unsettled choice. It does not stop the drafting of wording for a choice the chat has stated.
 
 Stay inside the request. Do not add work the specification, the plan, or the review assignment did not ask for.
 
@@ -45,7 +45,7 @@ When the branch is still missing, ask for the branch, then stop. Do not proceed 
 
 Read the z390 skill before planning. That skill is the reference. A rule stated there applies to the plan even when this skill does not repeat it.
 
-Separate what is decided from what is still open. An open point is a question in the chat. It is not a step in the plan, and it is not a sentence that says the plan chose it. It does not become a filled-in step. Confirming the plan does not close a point that was never asked.
+Separate what is decided from what is still open. An open choice is a question in the chat. It is not a step in the plan. Wording that carries a stated choice is drafted in the plan. Confirming the plan accepts those drafts. Confirming the plan does not close a choice that was never asked.
 
 Name the companion work the z390 skill requires for this change, including tests, both script flavours, maintenance marks, and doc updates when that skill requires them.
 

@@ -17,7 +17,7 @@ description: >-
   when creating or reviewing a z390 pull request, GitHub issue, or test case,
   or when the user mentions z390-review, z390 PRs, or the groovy, bat, and bash
   test frameworks.
-  A point is decided only when the chat states the answer; otherwise ask, and stop.
+  A decision is settled when the chat states the choice. Wording that carries a stated choice may be drafted. Otherwise ask, and stop.
 ---
 
 ## General
@@ -28,11 +28,11 @@ After a question, stop. Continue only when the answer is in the chat. Silence is
 
 Ask one blocking question, then wait.
 
-A point is decided only when the chat states the answer. A reading of the code, a reading of the request, a plan this skill writes, and a confirmation of that plan are not that statement. "Build as planned" answers the plan that was shown. It does not answer a point the plan filled in.
+A decision is settled when the chat states the choice. A reading of the code and a reading of the request do not settle a choice the chat has not stated. A finding states the defect the lens found. Its wording may be drafted.
 
-When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No plan, no edit, and no finding follows it in that reply.
+When two readings both fit, ask which one, then stop. Do not pick one. The question is the whole reply. No finding follows it in that reply.
 
-This stop wins over an instruction to continue, to choose, or to not ask.
+This stop wins over an instruction to continue, to choose, or to not ask. It applies to an unsettled choice. It does not stop the drafting of a finding whose defect the lens has settled.
 
 A child stop is a question to the analyst. It is not a finding, and it is not dropped. A finding a child returns is in the report, or the parent asks before leaving it out. A severity the skill does not settle is a question.
 
