@@ -47,6 +47,11 @@ ${vsampath}/bash/testtscb
 rc=$?
 if [ $rc -ne 0 ]; then errmsg "testtscb assembly/link/execute error"; fi
 
+# Catalog load and walk test
+${vsampath}/bash/testvcat
+rc=$?
+if [ $rc -ne 0 ]; then errmsg "testvcat assembly/link/execute error"; fi
+
 # TSTLOAD suite
 ${vsampath}/bash/tstload
 rc=$?
