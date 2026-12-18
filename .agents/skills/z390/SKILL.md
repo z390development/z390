@@ -176,7 +176,7 @@ A script does not record a change in a maintenance log. Groovy is a script for t
 
 ### Routine comments
 
-Every routine, function, or method has a header comment. The header states its purpose, functional where it can and technical where that clarifies, its inputs and outputs, its side effects, and a high-level overview of how it achieves its result. Side effects include global variables and I/O. When there are no inputs, outputs, or side effects, the header says so.
+Every routine, function, or method has a header comment. The header states its purpose, functional where it can and technical where that clarifies, its inputs and outputs, its side effects, and a high-level overview of how it achieves its result. A side effect is a change that persists after the routine ends, other than a defined output. Side effects include a change to a global variable, a record written, and a record read. When there are no inputs, outputs, or side effects, the header says so.
 
 A large routine that has multiple blocks of logic has a short comment at the start of each block. That comment links the block to the overview in the header and adds the detail a reader needs for that block.
 
