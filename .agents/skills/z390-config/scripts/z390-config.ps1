@@ -6,11 +6,13 @@
 # Output for get is one JSON line on stdout, status stored or absent, and
 # exit 0. set writes the store and exits 0 with no stdout. A bad argument
 # or a bad store writes z390-config: on stderr and exits 8.
+# An unexpected failure writes z390-config: unexpected failure and the line number, and exits 8.
 # It reads and writes the store file. set creates the store when it is
 # absent. It does not change the caller's directory.
 # It checks the arguments, reads the set line, loads the store, then either
 # prints the item or replaces it and writes the store.
 
+# ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
 
 # Report an error and stop.
@@ -24,6 +26,7 @@ function Fail-Run {
 }
 
 trap {
+    # lineNo is the line where the unexpected failure was raised.
     $lineNo = $_.InvocationInfo.ScriptLineNumber
     [Console]::Error.WriteLine("z390-config: unexpected failure at line $lineNo")
     exit 8
@@ -97,6 +100,7 @@ $filePath = ''
 $script:ArgList = @($args)
 $i = 0
 while ($i -lt $script:ArgList.Count) {
+    # arg is one script argument.
     $arg = [string]$script:ArgList[$i]
     if (Test-Switch $arg 'tron') {
         $script:Trace = $true
@@ -391,7 +395,7 @@ function Assert-JsonText {
             if ((JPeek) -ne ':') { Fail-Run "invalid JSON in $script:jp" }
             $script:ji++
             if ($Kind -eq 'root') {
-                if ($key -ne 'items') {
+                if ($key -cne 'items') {
                     Fail-Run "unsupported JSON in ${script:jp}: unexpected member $key"
                 }
                 $script:sawItems = $true
@@ -562,6 +566,7 @@ if ($op -eq 'get') {
     exit 0
 }
 
+# Index of the requested item, or -1 when it is absent.
 $idx = Find-Index $item
 if ($idx -lt 0) {
     $names.Add($item)

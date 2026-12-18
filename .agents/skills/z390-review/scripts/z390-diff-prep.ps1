@@ -13,6 +13,7 @@
 # lines of any other file. The parse uses line, path, tab, hdr, end, plusAt,
 # plus, comma, start, and count. file and kind select how each file is printed.
 
+# ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
 
 # Report an error and stop.
@@ -464,6 +465,7 @@ $diffFile = ''
 $argList = @($args)
 $i = 0
 while ($i -lt $argList.Count) {
+    # arg is one script argument.
     $arg = [string]$argList[$i]
     if ($arg.Equals('tron', [StringComparison]::OrdinalIgnoreCase)) {
         $script:Trace = $true

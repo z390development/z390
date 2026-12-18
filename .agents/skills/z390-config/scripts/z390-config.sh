@@ -6,6 +6,7 @@
 # Output for get is one JSON line on stdout, status stored or absent, and
 # exit 0. set writes the store and exits 0 with no stdout. A bad argument
 # or a bad store writes z390-config: on stderr and exits 8.
+# An unexpected failure writes z390-config: unexpected failure and the line number, and exits 8.
 # It reads and writes the store file. set creates the store when it is
 # absent. It does not change the caller's directory.
 # It checks the arguments, reads the set line, loads the store, then either
@@ -13,6 +14,7 @@
 
 set -e
 set -E
+# LC_ALL keeps the script's text comparisons in the C locale.
 export LC_ALL=C
 
 # Report an error and stop.
@@ -644,6 +646,7 @@ idx=$(name_index "$item")
   exit 0
 fi
 
+# Index of the requested item, or -1 when it is absent.
 idx=$(name_index "$item")
 if [ "$idx" = "-1" ]; then
   item_names+=("$item")

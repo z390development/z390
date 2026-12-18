@@ -11,6 +11,7 @@
 # It checks the switches, chooses list, create, or edit, runs gh, and
 # prints gh's text.
 
+# ErrorActionPreference continues the script after an error.
 $ErrorActionPreference = 'Continue'
 
 # Report an error and stop.
@@ -58,6 +59,7 @@ function ConvertTo-WindowsArg {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     $pending = 0
+    # ch is one character of Text.
     foreach ($ch in $Text.ToCharArray()) {
         if ($ch -eq '\') {
             $pending++
@@ -98,6 +100,7 @@ function Invoke-Gh {
     $psi.CreateNoWindow = $true
     $psi.FileName = $gh.Source
     $parts = New-Object System.Collections.Generic.List[string]
+    # arg is one gh argument.
     foreach ($arg in $GhArgs) { [void]$parts.Add((ConvertTo-WindowsArg $arg)) }
     $psi.Arguments = ($parts -join ' ')
     try {
@@ -152,6 +155,7 @@ $bodyFile = ''
 $i = 0
 # Read the switches into repo, pr, commentId, and bodyFile.
 while ($i -lt $script:ArgList.Count) {
+    # flag is one script argument.
     $flag = [string]$script:ArgList[$i]
     if (Test-Switch $flag 'tron') {
         $script:Trace = $true

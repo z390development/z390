@@ -6,11 +6,11 @@
 # stderr and exits 8.
 # It reads cases.txt and fixtures.txt, writes a temporary work directory,
 # and removes that directory on exit. It does not change the caller's
-# directory except by setting the child process working directory for a
-# diff-file case.
+# directory.
 # It finds the skill's PowerShell scripts, materializes fixture files,
 # reads each case, and runs the ones that are not marked bash.
 
+# ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
 
 # Report an error and stop.
@@ -26,6 +26,7 @@ function Fail-Run {
 # True after tron until troff. dirArg is the checks directory argument.
 $script:Trace = $false
 $dirArg = $null
+# arg is one script argument. text is that argument as a string.
 foreach ($arg in $args) {
     $text = [string]$arg
     if ($text.Equals('tron', [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -60,8 +61,10 @@ function Trace-Run {
 # It stops with z390-checks: when neither command exists.
 # It looks up powershell.exe, then pwsh.
 function Get-HostExe {
+    # ps is powershell.exe, when it is on the path.
     $ps = Get-Command -Name powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $ps) { return $ps.Source }
+    # pwsh is the PowerShell command, when powershell.exe is absent.
     $pwsh = Get-Command -Name pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $pwsh) { return $pwsh.Source }
     Fail-Run 'powershell.exe not found'
@@ -152,6 +155,7 @@ function ConvertTo-WindowsArg {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     $pending = 0
+    # ch is one character of Text.
     foreach ($ch in $Text.ToCharArray()) {
         if ($ch -eq '\') {
             $pending++
@@ -379,7 +383,7 @@ try {
         }
         $name = $map['name']
         if ($map.ContainsKey('flavour') -and $map['flavour'] -eq 'bash') {
-            Write-Host "SKIP $name"
+            [Console]::Out.WriteLine("SKIP $name")
             continue
         }
         if ($map.ContainsKey('__bad')) {
@@ -410,6 +414,7 @@ try {
         # filesRoot is the checks files directory. leaves records a path that escapes.
         $chosen = $null
         if ($map.ContainsKey('script')) {
+            # want is the script name the case asks for. hits are the matching scripts.
             $want = $map['script']
             $hits = @($script:Scripts | Where-Object { $_.BaseName -ceq $want })
             if ($hits.Count -eq 1) { $chosen = $hits[0] }
@@ -447,6 +452,7 @@ try {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
         $utf8 = New-Object System.Text.UTF8Encoding $false
         if ($map.ContainsKey('start')) {
+            # body is the fixture text written as the start store.
             $body = Get-FixtureBody $map['start']
             if ($null -eq $body) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['start'])")
@@ -455,6 +461,7 @@ try {
             }
             [IO.File]::WriteAllText($dest, $body, $utf8)
         } elseif ($map.ContainsKey('start-file') -and -not [string]::IsNullOrEmpty([string]$map['start-file'])) {
+            # startPath is the start file copied onto the store.
             $startPath = Join-Path $checks (Join-Path 'files' $map['start-file'])
             if (-not (Test-Path -LiteralPath $startPath -PathType Leaf)) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['start-file'])")
@@ -464,6 +471,7 @@ try {
             [IO.File]::Copy($startPath, $dest)
         }
         if ($map.ContainsKey('readonly') -and $map['readonly'] -eq 'yes' -and (Test-Path -LiteralPath $dest)) {
+            # item is the store file, marked read-only before the run.
             $item = Get-Item -LiteralPath $dest
             $item.Attributes = $item.Attributes -bor [IO.FileAttributes]::ReadOnly
         }
@@ -500,6 +508,7 @@ try {
             $argList = @($map['args'].Split(' '))
         }
         if ($map.ContainsKey('body')) {
+            # bodyText is the fixture written as the body file. bodyPath is that file.
             $bodyText = Get-FixtureBody $map['body']
             if ($null -eq $bodyText) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['body'])")
@@ -512,6 +521,7 @@ try {
         }
         if ($base -eq 'z390-config') { $argList += @('--file', $dest) }
         if ($map.ContainsKey('diff-file') -and -not [string]::IsNullOrEmpty([string]$map['diff-file'])) {
+            # diffPath is the diff file passed to the script.
             $diffPath = Join-Path $work (Join-Path 'files' $map['diff-file'])
             if (-not (Test-Path -LiteralPath $diffPath -PathType Leaf)) {
                 [Console]::Error.WriteLine("FAIL $name missing section files/$($map['diff-file'])")
@@ -524,6 +534,7 @@ try {
         $errFile = Join-Path $work "$name.err"
         $feed = $null
         if ($map.ContainsKey('stdin')) {
+            # stdinBody is the fixture written as the stdin file.
             $stdinBody = Get-FixtureBody $map['stdin']
             if ($null -eq $stdinBody) {
                 [Console]::Error.WriteLine("FAIL $name missing section $($map['stdin'])")
@@ -560,6 +571,7 @@ try {
         $mismatch = ''
         if ($rc -ne [int]$map['exit']) { $mismatch = "exit $rc expected $($map['exit'])" }
         if ($rc -eq 0 -and $ghSet) {
+            # argsPath is the stand-in's argument file. argsText is its text.
             $argsPath = Join-Path $stubDir 'args'
             $argsText = ''
             if (Test-Path -LiteralPath $argsPath) { $argsText = ([IO.File]::ReadAllText($argsPath)).Trim() }
@@ -592,6 +604,8 @@ try {
             $mismatch += " stderr-prefix [$actualErr]"
         }
         if ($map.ContainsKey('file')) {
+            # fileResult is the required store result. same is true when the bytes match.
+            # after is the store bytes after the run. i is the byte index.
             $fileResult = $map['file']
             if ($fileResult -eq 'unchanged') {
                 $same = $false
@@ -609,10 +623,13 @@ try {
                 if (-not (Test-Path -LiteralPath $dest)) {
                     $mismatch += ' value'
                 } else {
+                    # text is the store decoded as ASCII, checked for "hello".
                     $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($dest))
                     if (-not $text.Contains('"hello"')) { $mismatch += ' value' }
                 }
             } elseif ($fileResult -eq 'saved') {
+                # savedOk is true when the store matches the result file.
+                # expectPath is that result file. expect is its bytes.
                 $savedOk = $false
                 $expectPath = $null
                 if ($map.ContainsKey('result')) {
@@ -632,6 +649,7 @@ try {
             }
         }
         if ($map.ContainsKey('file-contains') -or $map.ContainsKey('file-lacks')) {
+            # storeText is the store text checked for file-contains and file-lacks.
             $storeText = ''
             if (Test-Path -LiteralPath $dest) {
                 $storeText = [IO.File]::ReadAllText($dest)
@@ -651,7 +669,7 @@ try {
             [Console]::Error.WriteLine("FAIL $name $mismatch")
             $failed++
         } else {
-            Write-Host "PASS $name"
+            [Console]::Out.WriteLine("PASS $name")
         }
     }
 } finally {

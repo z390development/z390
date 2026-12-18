@@ -6,7 +6,7 @@
 # FAIL on stderr and exits 8.
 # It reads cases.txt and fixtures.txt, writes a temporary work directory,
 # and removes that directory on exit. It does not change the caller's
-# directory except inside a subshell for a diff-file case.
+# directory.
 # It finds the skill's bash scripts, materializes fixture files, reads each
 # case, and runs the ones that are not marked powershell. The case reader
 # uses line, key, and val.
@@ -20,6 +20,7 @@ fi
 checks=$(cd "$1" && pwd)
 skill=$(cd "$checks/.." && pwd)
 scripts=()
+# candidate is one bash script path in the skill.
 for candidate in "$skill"/scripts/*.sh; do
   if [ -f "$candidate" ]; then
     scripts+=("$candidate")
@@ -33,6 +34,7 @@ fi
 # Temporary directory for stores, captures, and the gh stub. The exit trap removes it.
 work=$(mktemp -d)
 # A last command that returns success here drops a nonzero exit status.
+# status is the exit code the trap saves before it removes the work directory.
 trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ]' EXIT
 # How many cases failed, and how many cases were seen.
 fails=0
@@ -202,6 +204,7 @@ run_case() {
   # Choose the named script, or the only script when the case names none.
   script=
   if [ -n "$script_name" ]; then
+    # candidate is one bash script path in the skill.
     for candidate in "${scripts[@]}"; do
       if [ "$(basename "$candidate" .sh)" = "$script_name" ]; then
         script=$candidate
@@ -429,6 +432,11 @@ EOF
   fi
 }
 
+# Read each cases.txt line, strip one trailing CR, and run the case when the next case starts or the file ends.
+if [ ! -f "$checks/cases.txt" ]; then
+  printf '%s\n' 'z390-checks: no cases' >&2
+  exit 8
+fi
 reset_case
 while IFS= read -r line || [ -n "$line" ]; do
   line=${line%$'\r'}

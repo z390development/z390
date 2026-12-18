@@ -11,6 +11,7 @@
 # directory, checks each selftest catalog, then checks that tron and troff
 # turn the runner's trace on and off.
 
+# ErrorActionPreference stops the script on an error.
 $ErrorActionPreference = 'Stop'
 
 # Report an error and stop.
@@ -38,6 +39,7 @@ function Trace-Run {
 # True after tron until troff. pass holds the tron and troff words forwarded to the runner.
 $script:Trace = $false
 $pass = @()
+# arg is one script argument. text is that argument as a string.
 foreach ($arg in $args) {
     $text = [string]$arg
     if ($text.Equals('tron', [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -58,8 +60,10 @@ foreach ($arg in $args) {
 # It stops with z390-runchecks: when neither command exists.
 # It looks up powershell.exe, then pwsh.
 function Get-HostExe {
+    # ps is powershell.exe, when it is on the path.
     $ps = Get-Command -Name powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $ps) { return $ps.Source }
+    # pwsh is the PowerShell command, when powershell.exe is absent.
     $pwsh = Get-Command -Name pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -ne $pwsh) { return $pwsh.Source }
     Fail-Run 'powershell.exe not found'
@@ -78,6 +82,7 @@ if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) {
 # The skills directory, and each checks directory under it that has cases.txt.
 $skills = Join-Path $root 'skills'
 $dirs = @(Get-ChildItem -LiteralPath $skills -Directory | ForEach-Object {
+    # checks is one skill's checks directory. cases is its cases.txt path.
     $checks = Join-Path $_.FullName 'checks'
     $cases = Join-Path $checks 'cases.txt'
     if (Test-Path -LiteralPath $cases -PathType Leaf) { $checks }
@@ -130,6 +135,7 @@ function Test-Catalog {
 
 # Each selftest checks directory that has expect.txt.
 $catalogs = @(Get-ChildItem -LiteralPath (Join-Path $root 'selftest') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+    # checks is one selftest checks directory. expect is its expect.txt path.
     $checks = Join-Path $_.FullName 'checks'
     $expect = Join-Path $checks 'expect.txt'
     if (Test-Path -LiteralPath $expect -PathType Leaf) { $checks }

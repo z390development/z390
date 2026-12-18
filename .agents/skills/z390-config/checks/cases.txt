@@ -231,3 +231,10 @@ exit: 0
 stdout: {"status":"stored","value":"v","default":false}
 start: missing-default
 file: unchanged
+
+name: upper-items
+args: get --item a
+exit: 8
+stderr-contains: unexpected member
+start: upper-items
+file: unchanged

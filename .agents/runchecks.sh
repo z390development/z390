@@ -11,6 +11,7 @@
 # selftest catalog.
 
 set -e
+# LC_ALL keeps the script's text comparisons in the C locale.
 export LC_ALL=C
 
 # Report an error and stop.
