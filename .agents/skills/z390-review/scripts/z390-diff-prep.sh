@@ -4,8 +4,8 @@
 # Paths in the diff are relative to the caller's working directory.
 # Input is --diff-file PATH. Output is one block per routine or hunk on
 # stdout, each ending with ---, and exit 0. A bad argument, an unreadable
-# diff or source file, or a path that leaves the working directory writes
-# z390-diff-prep: on stderr and exits 8.
+# diff or source file, or a leaving path on a parsed file or a hunk file
+# writes z390-diff-prep: on stderr and exits 8.
 # It reads the diff and the source files named in it, and it writes temporary
 # files under a work directory that it removes on exit. It does not change
 # the caller's directory.
@@ -251,19 +251,27 @@ trim() {
 # Take a Java method name from one source line.
 # Input is the line in $1. Output is the name on stdout and status 0, or
 # status 1 when the line is not a method declaration. It has no side effects.
-# Locals are t, code, before, name, rest, i, len, ch, depth, close, and after.
-# It rejects a line that is not a declaration, takes the name before the
-# parenthesis, and accepts that name when the text after the matching
-# parenthesis is empty, starts with a brace, or is the word throws.
+# Locals are t, code, before, name, rest, i, len, ch, depth, close, after,
+# and first.
+# It rejects a line that is not a declaration, including a line whose first
+# word is new, takes the name before the parenthesis, and accepts that name
+# when the text after the matching parenthesis is empty, starts with a brace,
+# or is the word throws. A line that opens ( and does not close it still
+# yields the name.
 java_name() {
-  local t=$1 code before name rest i len ch depth close after
-  # Reject a blank line, a line comment, an annotation, a line with no parenthesis, or a statement.
+  local t=$1 code before name rest i len ch depth close after first
+  # Reject a blank line, a line comment, an annotation, a line with no parenthesis, a statement, or a new expression.
   case "$t" in
     ''|'//'*) return 1 ;;
     @*) return 1 ;;
     *'('*) ;;
     *) return 1 ;;
   esac
+  first=${t%% *}
+  first=${first%%(*}
+  if [ "$first" = "new" ]; then
+    return 1
+  fi
   code=${t%%\{*}
   code=${code%"${code##*[![:space:]]}"}
   case "$code" in
@@ -604,7 +612,7 @@ emit_parsed() {
   fi
 
   i=0
-  # Keep a braced routine whose range the diff hits, or the added lines of an unbraced one.
+  # Keep a braced routine whose range the diff hits. For an unbraced routine, keep the added lines, or the declaration line when the range is hit only by a deletion.
   while [ "$i" -lt "${#span_start[@]}" ]; do
     s=${span_start[$i]}
     next=${span_next[$i]}
@@ -722,13 +730,17 @@ emit_parsed() {
 # Print each hunk's added lines for a file that is not parsed as routines.
 # Input is the file slot in $1 and the path in $2. It reads the hunk and
 # added arrays. Output is one hunk block per hunk that added lines, on
-# stdout. It writes temporary body files under work. It has no other side
-# effects.
+# stdout. A path that leaves the working directory calls fail, which exits 8.
+# It writes temporary body files under work. It has no other side effects.
 # Locals are slot, path, h, a, first, dest, and rows.
-# It walks this file's hunks, writes the added lines, and prints each hunk.
+# It rejects a leaving path, then walks this file's hunks, writes the added
+# lines, and prints each hunk.
 emit_hunks() {
   local slot=$1 path=$2 h a first dest
   local -a rows=()
+  if leaves_work "$path"; then
+    fail "path leaves the working directory: $path"
+  fi
   h=0
   # For each hunk of this file, write its added lines and print the hunk.
   while [ "$h" -lt "${#hunk_slot[@]}" ]; do
@@ -757,6 +769,9 @@ emit_hunks() {
 
 # Temporary directory for routine and hunk bodies. The exit trap removes it.
 work=$(mktemp -d) || fail "cannot make a work directory"
+# Remove the work directory.
+# Input is none. Output is none. It removes work. It has no other side effects.
+# It removes work.
 trap 'rm -rf "$work"' EXIT
 
 parse_diff

@@ -219,6 +219,7 @@ exit: 8
 stderr-contains: unusable arguments: troff
 flavour: bash
 
+# Kept. An empty start-file is treated as no start file.
 name: empty-start
 args: get --item a
 exit: 0

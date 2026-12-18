@@ -210,6 +210,24 @@ diff-file: abs.diff
 exit: 8
 stderr-contains: path leaves the working directory
 
+name: hunk-absolute
+script: z390-diff-prep
+diff-file: hunk-absolute.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: hunk-dotdot
+script: z390-diff-prep
+diff-file: hunk-dotdot.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: new-object
+script: z390-diff-prep
+diff-file: new-object.diff
+exit: 0
+stdout-lacks: name: Foo
+
 name: path-backslash
 script: z390-diff-prep
 diff-file: bs-dir.diff

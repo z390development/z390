@@ -79,7 +79,7 @@ Trace-Run $checks
 $skill = Split-Path -Parent $checks
 $scriptDir = Join-Path $skill 'scripts'
 $script:Scripts = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File)
-if ($script:Scripts.Count -eq 0) { Fail-Run 'no PowerShell script' }
+if ($script:Scripts.Count -eq 0) { Fail-Run "no PowerShell script in $scriptDir" }
 
 # Temporary directory for stores, captures, and the gh stand-in. The final block removes it.
 $work = Join-Path ([IO.Path]::GetTempPath()) ('z390-checks-' + [guid]::NewGuid().ToString('n'))
@@ -91,12 +91,16 @@ $seen = 0
 # Write a gh.cmd stand-in into a directory.
 # Input is Dir. Output is none. It writes gh.cmd in that directory. It has
 # no other side effects.
-# Locals are cmd, utf8, and text. The command prints the arguments it
-# received, then the prepared stdout, stderr, and exit code.
+# Locals are cmd, utf8, and text. The stand-in writes the arguments to
+# args, types out and err, and exits with the prepared code.
 function New-GhCmd {
     param([string]$Dir)
     $cmd = @'
 @echo off
+rem Write the received arguments, then the prepared stdout, stderr, and exit code.
+rem Input is the gh arguments. Output is the text of out on stdout and the text of err on stderr.
+rem It writes args beside this script. It has no other side effects.
+rem It writes args, types out and err, and exits with the code in code.
 >"%~dp0args" echo(%*
 type "%~dp0out"
 type "%~dp0err" 1>&2
@@ -114,7 +118,8 @@ exit /b %Z390CODE%
 # that executable and sets $script:GhStandin. A later call returns the same
 # path. It has no other side effects.
 # Local dest is the executable path. Local src is the C# program. The
-# program records its arguments and returns the prepared exit code.
+# program records its arguments, writes the prepared out and err text,
+# and returns the prepared exit code.
 function Get-GhStandin {
     if ($script:GhStandin -and (Test-Path -LiteralPath $script:GhStandin)) { return $script:GhStandin }
     $dest = Join-Path $work 'gh-standin.exe'
@@ -122,6 +127,11 @@ function Get-GhStandin {
 using System;
 using System.IO;
 public class Z390GhStandin {
+    // Record the arguments, write the prepared out and err text, and return the prepared exit code.
+    // Input is args. Output is the prepared exit code. It writes args beside the executable
+    // and writes the prepared out and err text. It has no other side effects.
+    // dir is the executable directory. outPath, errPath, and codePath are the prepared files.
+    // It writes args, prints out and err when those files exist, and returns the prepared code.
     public static int Main(string[] args) {
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         File.WriteAllText(Path.Combine(dir, "args"), string.Join(" ", args) + Environment.NewLine);
@@ -264,7 +274,8 @@ function Start-Checked {
 # Input is Path. Output is the list. A blank line or a comment line ends a
 # case. It reads the file and has no other side effects.
 # Locals are cases, map, line, idx, key, val, and repeat. A line with no
-# colon is stored as __bad. Repeated list fields become arrays.
+# colon, or a line whose first character is :, is stored as __bad.
+# Repeated list fields become arrays.
 function Read-Cases {
     param([string]$Path)
     # A blank line or a comment ends the current case. Other lines fill its field map.
@@ -370,13 +381,13 @@ function Write-PathSections {
 try {
     # caseFile is cases.txt. cases is the list of field maps.
     $caseFile = Join-Path $checks 'cases.txt'
-    if (-not (Test-Path -LiteralPath $caseFile)) { Fail-Run 'no cases' }
+    if (-not (Test-Path -LiteralPath $caseFile)) { Fail-Run "no cases in $checks" }
     $cases = Read-Cases $caseFile
-    if ($null -eq $cases) { Fail-Run 'unreadable cases' }
     Write-PathSections $work
+    # map is one case field map.
     foreach ($map in @($cases)) {
         $seen++
-        # Reject a case for the bash flavour, a missing name, an unknown field, or a bad exit.
+        # Skip a bash-flavour case, and reject a missing name, an unknown field, or a bad exit.
         # name is the case name. exitText is the required exit. known and unknown are the field check.
         if (-not $map.ContainsKey('name') -or [string]::IsNullOrEmpty([string]$map['name'])) {
             Fail-Run 'case missing name'
@@ -502,7 +513,7 @@ try {
 
         # Build the arguments, then run the script and clear a readonly store.
         # argList is the command. feed is stdin. outFile and errFile capture the streams.
-        # childPath puts the gh stand-in first. workDir is set for a diff-file case. rc is the exit.
+        # childPath puts the gh stand-in first. When gh-stub is cmd, childPath is only the stub directory. workDir is set for a diff-file case. rc is the exit.
         $argList = @()
         if ($map.ContainsKey('args') -and $map['args'].Length -gt 0) {
             $argList = @($map['args'].Split(' '))
@@ -583,11 +594,13 @@ try {
             $mismatch += " stdout [$actualOut]"
         }
         if ($map.ContainsKey('stdout-contains')) {
+            # needle is one required stdout string.
             foreach ($needle in @($map['stdout-contains'])) {
                 if (-not $actualOut.Contains([string]$needle)) { $mismatch += ' stdout-contains' }
             }
         }
         if ($map.ContainsKey('stdout-lacks')) {
+            # needle is one stdout string that must be absent.
             foreach ($needle in @($map['stdout-lacks'])) {
                 if ($actualOut.Contains([string]$needle)) { $mismatch += ' stdout-lacks' }
             }
@@ -596,6 +609,7 @@ try {
             $mismatch += " stderr [$actualErr]"
         }
         if ($map.ContainsKey('stderr-lacks')) {
+            # needle is one stderr string that must be absent.
             foreach ($needle in @($map['stderr-lacks'])) {
                 if ($actualErr.Contains([string]$needle)) { $mismatch += ' stderr-lacks' }
             }
@@ -655,11 +669,13 @@ try {
                 $storeText = [IO.File]::ReadAllText($dest)
             }
             if ($map.ContainsKey('file-contains')) {
+                # needle is one required store string.
                 foreach ($needle in @($map['file-contains'])) {
                     if (-not $storeText.Contains([string]$needle)) { $mismatch += ' file-contains' }
                 }
             }
             if ($map.ContainsKey('file-lacks')) {
+                # needle is one store string that must be absent.
                 foreach ($needle in @($map['file-lacks'])) {
                     if ($storeText.Contains([string]$needle)) { $mismatch += ' file-lacks' }
                 }
@@ -683,6 +699,6 @@ try {
     }
 }
 
-if ($seen -eq 0) { Fail-Run 'no cases' }
+if ($seen -eq 0) { Fail-Run "no cases in $checks" }
 if ($failed -ne 0) { exit 8 }
 exit 0

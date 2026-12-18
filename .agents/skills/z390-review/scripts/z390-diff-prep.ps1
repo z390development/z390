@@ -4,8 +4,8 @@
 # Input is --diff-file PATH. tron and troff turn tracing on and off.
 # Switches are case-insensitive. Output is one block per routine or hunk
 # on stdout, each ending with ---, and exit 0. A bad argument, an
-# unreadable diff or source file, or a path that leaves the working
-# directory writes z390-diff-prep: on stderr and exits 8.
+# unreadable diff or source file, or a leaving path on a parsed file or a
+# hunk file writes z390-diff-prep: on stderr and exits 8.
 # It reads the diff and the source files named in it. It does not change
 # the caller's directory. It writes no temporary files.
 # It records each changed file and its added and deleted lines, then prints
@@ -88,16 +88,25 @@ function Get-FileKind {
 # Input is Text. Output is the name, or null when the line is not a method
 # declaration. It has no side effects.
 # Locals are code, braceAt, parenAt, before, name, spaceAt, dotAt, word,
-# rest, depth, closeAt, i, ch, after, and throwsWord.
-# It rejects a line that is not a declaration, takes the name before the
-# parenthesis, and accepts that name when the text after the matching
-# parenthesis is empty, starts with a brace, or is the word throws.
+# rest, depth, closeAt, i, ch, after, throwsWord, first, sp, and par.
+# It rejects a line that is not a declaration, including a line whose first
+# word is new, takes the name before the parenthesis, and accepts that name
+# when the text after the matching parenthesis is empty, starts with a brace,
+# or is the word throws. A line that opens ( and does not close it still
+# yields the name.
 function Get-JavaName {
     param([string]$Text)
     # Reject a blank line, a line comment, an annotation, or a line with no parenthesis.
     if ([string]::IsNullOrEmpty($Text)) { return $null }
     if ($Text.StartsWith('//') -or $Text.StartsWith('@')) { return $null }
     if (-not $Text.Contains('(')) { return $null }
+    # Reject a new expression. The first word is new.
+    $first = $Text
+    $sp = $Text.IndexOf(' ')
+    if ($sp -ge 0) { $first = $Text.Substring(0, $sp) }
+    $par = $first.IndexOf('(')
+    if ($par -ge 0) { $first = $first.Substring(0, $par) }
+    if ($first -ceq 'new') { return $null }
     # Drop a trailing brace and reject a statement. The name is the last word before the parenthesis.
     $code = $Text
     $braceAt = $code.IndexOf('{')
@@ -387,7 +396,7 @@ function Write-Parsed {
     if ($Lang -eq 'java') { $kindWord = 'method' }
     $emitted = New-Object System.Collections.Generic.List[object]
     $routines = New-Object System.Collections.Generic.List[object]
-    # Keep a braced routine whose range the diff hits, or the added lines of an unbraced one.
+    # Keep a braced routine whose range the diff hits. For an unbraced routine, keep the added lines, or the declaration line when the range is hit only by a deletion.
     foreach ($span in $spans) {
         $rows = New-Object System.Collections.Generic.List[string]
         if ($span.Braced) {
@@ -444,11 +453,16 @@ function Write-Parsed {
 
 # Print each hunk's added lines for a file that is not parsed as routines.
 # Input is File. Output is one hunk block per hunk that added lines, on
-# stdout. It has no side effects.
+# stdout. A path that leaves the working directory calls Fail-Run, which
+# exits 8. It has no other side effects.
 # Locals are hunk, rows, and added.
-# It walks the file's hunks, collects the added lines, and prints each hunk.
+# It rejects a leaving path, then walks the file's hunks, collects the added
+# lines, and prints each hunk.
 function Write-Hunks {
     param($File)
+    if (Test-LeavesWork $File.Path) {
+        Fail-Run "path leaves the working directory: $($File.Path)"
+    }
     # For each hunk, write its added lines and print the hunk. A hunk with no added lines is skipped.
     foreach ($hunk in $File.Hunks) {
         if ($hunk.Added.Count -eq 0) { continue }
@@ -503,6 +517,7 @@ $current = $null
 $hunk = $null
 $inHunk = $false
 $newLine = 0
+# raw is one diff line.
 foreach ($raw in $diffLines) {
     $line = [string]$raw
     # A new file header clears the file and the hunk until a +++ line names one.

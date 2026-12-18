@@ -1,10 +1,12 @@
 # Run every skill checks directory, then the selftest catalogs.
 # Input is optional tron and troff switches, which are passed on to the
-# skill checks runner. Output is the runner's PASS and FAIL lines, and
-# exit 0 when every skill checks directory passes and every selftest
-# catalog fails as its expect.txt requires. A bad argument, a missing
-# runner, a missing catalog, or a catalog that does not match writes
-# z390-runchecks: on stderr and exits 8.
+# skill checks runner. Skill-check output is the runner's PASS and FAIL
+# lines. Exit 0 when every skill checks directory passes and every
+# selftest catalog fails as its expect.txt requires. A bad argument or a
+# missing runner writes z390-runchecks: on stderr and exits 8. A selftest
+# directory with no expect.txt is skipped. Selftest stdout and stderr are
+# captured. A mismatch writes z390-runchecks: failed and that directory,
+# then exits 8.
 # It reads cases under this directory and writes temporary files for each
 # selftest run. It does not change the caller's directory.
 # It rejects arguments other than tron and troff, runs each skill checks
@@ -76,7 +78,7 @@ $hostExe = Get-HostExe
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $runner = Join-Path $root 'skills\checks\run.ps1'
 if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) {
-    Fail-Run 'runner is missing'
+    Fail-Run "runner is missing: $runner"
 }
 
 # The skills directory, and each checks directory under it that has cases.txt.
@@ -88,7 +90,7 @@ $dirs = @(Get-ChildItem -LiteralPath $skills -Directory | ForEach-Object {
     if (Test-Path -LiteralPath $cases -PathType Leaf) { $checks }
 } | Sort-Object)
 
-if ($dirs.Count -eq 0) { Fail-Run 'no checks' }
+if ($dirs.Count -eq 0) { Fail-Run "no checks in $skills" }
 
 # Skill checks. dir is one checks directory. A runner failure stops the script.
 foreach ($dir in $dirs) {
@@ -107,15 +109,19 @@ foreach ($dir in $dirs) {
 # captured stream. Lines for the bash flavour are skipped.
 function Test-Catalog {
     param([string]$Dir)
+    # Start the runner and capture its stdout and stderr.
     $outFile = Join-Path ([IO.Path]::GetTempPath()) ('z390-cat-out-' + [guid]::NewGuid().ToString('n'))
     $errFile = Join-Path ([IO.Path]::GetTempPath()) ('z390-cat-err-' + [guid]::NewGuid().ToString('n'))
     $proc = Start-Process -FilePath $hostExe -ArgumentList @('-NoProfile','-File',$runner,$Dir) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    # Read the captures, then delete the temporary files.
     $outText = ''
     $errText = ''
     if (Test-Path -LiteralPath $outFile) { $outText = [IO.File]::ReadAllText($outFile) }
     if (Test-Path -LiteralPath $errFile) { $errText = [IO.File]::ReadAllText($errFile) }
     Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
+    # Require exit 8, then match each remaining expect.txt field.
     if ($proc.ExitCode -ne 8) { Fail-Run "failed $Dir" }
+    # raw is one expect.txt line.
     foreach ($raw in [IO.File]::ReadAllLines((Join-Path $Dir 'expect.txt'))) {
         $line = $raw.TrimEnd("`r")
         if ($line.Length -eq 0 -or $line.StartsWith('#')) { continue }
@@ -158,10 +164,10 @@ function Test-Trace {
     $errText = ''
     if (Test-Path -LiteralPath $errFile) { $errText = [IO.File]::ReadAllText($errFile) }
     Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
-    if ($proc.ExitCode -ne 0) { Fail-Run "failed trace" }
     $has = $errText.Contains('z390-checks: trace')
-    if ($WantTrace -and -not $has) { Fail-Run 'trace missing' }
-    if (-not $WantTrace -and $has) { Fail-Run 'trace present' }
+    if ($proc.ExitCode -ne 0 -or ($WantTrace -and -not $has) -or (-not $WantTrace -and $has)) {
+        Fail-Run 'failed trace'
+    }
 }
 
 # The selftest catalog used to check tron and troff.

@@ -27,14 +27,17 @@ for candidate in "$skill"/scripts/*.sh; do
   fi
 done
 if [ "${#scripts[@]}" -eq 0 ]; then
-  printf '%s\n' 'z390-checks: no bash script' >&2
+  printf '%s\n' "z390-checks: no bash script in $skill/scripts" >&2
   exit 8
 fi
 
 # Temporary directory for stores, captures, and the gh stub. The exit trap removes it.
 work=$(mktemp -d)
-# A last command that returns success here drops a nonzero exit status.
+# Remove the work directory and keep the exit status.
+# Input is none. Output is none. It removes work. It has no other side effects.
 # status is the exit code the trap saves before it removes the work directory.
+# A last command that returns success here drops a nonzero exit status.
+# It saves the status, removes work, and returns that status.
 trap 'status=$?; rm -rf "$work"; [ "$status" -eq 0 ]' EXIT
 # How many cases failed, and how many cases were seen.
 fails=0
@@ -170,11 +173,10 @@ reset_case() {
 # Input is none. It reads the case fields set by the case reader, scripts,
 # checks, and work. Output is one PASS, FAIL, or SKIP line. It increments
 # seen, and increments fails when the case fails. It writes files under work
-# and may change the store file's write permission. It has no other side
-# effects.
-# Locals are script, base, dest, saved, stubdir, child_path, arg_array, cmd,
-# body_path, out, err, feed, rc, mismatch, actual_out, actual_err, hello_text,
-# needle, and store_text.
+# and may change the store file's write permission. The names script, base,
+# dest, saved, stubdir, child_path, arg_array, cmd, body_path, out, err,
+# feed, rc, mismatch, actual_out, actual_err, hello_text, needle, and
+# store_text are assigned here and remain after the routine ends.
 # It skips a powershell case, chooses the script, prepares the store and the
 # gh stub, runs the script, and compares the result.
 run_case() {
@@ -266,6 +268,12 @@ run_case() {
     mkdir -p "$stubdir"
     cat > "$stubdir/gh" << 'EOF'
 #!/bin/sh
+# Write the prepared gh stdout and stderr, then exit with the prepared code.
+# Input is none. Output is the text of out on stdout and the text of err on
+# stderr. It reads out, err, and code beside this script. It has no side
+# effects.
+# dir is this script's directory. code is the prepared exit code.
+# It prints out and err, then exits with code, or with 1 when code is not numeric.
 dir=$(dirname "$0")
 cat "$dir/out"
 cat "$dir/err" >&2
@@ -434,7 +442,7 @@ EOF
 
 # Read each cases.txt line, strip one trailing CR, and run the case when the next case starts or the file ends.
 if [ ! -f "$checks/cases.txt" ]; then
-  printf '%s\n' 'z390-checks: no cases' >&2
+  printf '%s\n' "z390-checks: no cases in $checks" >&2
   exit 8
 fi
 reset_case
@@ -495,7 +503,7 @@ elif [ "$filled" -eq 1 ]; then
 fi
 
 if [ "$seen" -eq 0 ]; then
-  printf '%s\n' 'z390-checks: no cases' >&2
+  printf '%s\n' "z390-checks: no cases in $checks" >&2
   exit 8
 fi
 if [ "$fails" -ne 0 ]; then

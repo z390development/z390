@@ -15,14 +15,13 @@
 $ErrorActionPreference = 'Continue'
 
 # Report an error and stop.
-# Input is Message, and Code, which defaults to 8. Output is
-# z390-findings-manager: and the message on stderr, and that exit code.
-# It has no side effects.
+# Input is Message. Output is z390-findings-manager: and the message on
+# stderr, and exit 8. It has no side effects.
 # It writes the line and exits.
 function Fail-Run {
-    param([string]$Message, [int]$Code = 8)
+    param([string]$Message)
     [Console]::Error.WriteLine("z390-findings-manager: $Message")
-    exit $Code
+    exit 8
 }
 
 # Compare one argument with a switch name, ignoring case.
@@ -91,8 +90,10 @@ function ConvertTo-WindowsArg {
 # It finds gh.exe, starts it with quoted arguments, and returns stdout when the exit is 0.
 function Invoke-Gh {
     param([string[]]$GhArgs)
+    # Find gh.exe, or stop when it is not on the path.
     $gh = Get-Command -Name gh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $gh) { Fail-Run 'gh failed to start: gh not found' }
+    # Start gh with quoted arguments and capture stdout and stderr.
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
@@ -114,6 +115,7 @@ function Invoke-Gh {
         if ($null -eq $code) { $code = 1 }
         $stdout = $outTask.Result
         $stderr = $errTask.Result
+        # A nonzero exit writes gh's command and streams, then exits 8. A zero exit returns stdout.
         if ($code -ne 0) {
             $shown = @()
             foreach ($arg in $GhArgs) {

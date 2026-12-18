@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Run every skill checks directory, then the selftest catalogs.
-# Input is no arguments. Output is the runner's PASS and FAIL lines on
-# stdout and stderr, and exit 0 when every skill checks directory passes
-# and every selftest catalog fails as its expect.txt requires. A bad
-# argument, a missing runner, a missing catalog, or a catalog that does
-# not match writes z390-runchecks: on stderr and exits 8.
+# Input is no arguments. Skill-check output is the runner's PASS and FAIL
+# lines on stdout and stderr. Exit 0 when every skill checks directory
+# passes and every selftest catalog fails as its expect.txt requires. A
+# bad argument or a missing runner writes z390-runchecks: on stderr and
+# exits 8. A selftest directory with no expect.txt is skipped. Selftest
+# stdout and stderr are captured. A mismatch writes z390-runchecks: failed
+# and that directory, then exits 8.
 # It reads cases under this directory and writes temporary files for each
 # selftest run. It does not change the caller's directory.
 # It rejects arguments, runs each skill checks directory, then checks each
@@ -31,7 +33,7 @@ fi
 root=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 runner=$root/skills/checks/run.sh
 if [ ! -f "$runner" ]; then
-  fail "runner is missing"
+  fail "runner is missing: $runner"
 fi
 
 # Set when at least one skill checks directory has a cases file.
@@ -47,12 +49,13 @@ for dir in "$root"/skills/*/checks; do
 done
 
 if [ "$found" -eq 0 ]; then
-  fail "no checks"
+  fail "no checks in $root/skills"
 fi
 
 set +e
-# Selftest catalogs. Each one must exit 8, and each expect.txt line must
-# occur in that run's stdout or stderr. dir is the checks directory.
+# Selftest catalogs. Each one must exit 8, and each remaining expect.txt
+# line must occur in that run's stdout or stderr. Blank lines, # lines,
+# and powershell-* lines are skipped. dir is the checks directory.
 # out and err are its captured stdout and stderr. code is the runner's
 # exit status. line, kind, and text are one expect.txt field. hay is the
 # captured stream that field names.

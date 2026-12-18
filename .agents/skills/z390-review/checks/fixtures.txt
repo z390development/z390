@@ -118,6 +118,30 @@ diff --git a/outside.sh b/outside.sh
 +++ /outside.sh
 @@ -1,0 +1,1 @@
 +echo hi
+!!!!!!!!!! files/hunk-absolute.diff
+diff --git a/outside.txt b/outside.txt
+--- a/outside.txt
++++ /outside.txt
+@@ -1,0 +1,1 @@
++hello
+!!!!!!!!!! files/hunk-dotdot.diff
+diff --git a/outside.mlc b/outside.mlc
+--- a/outside.mlc
++++ ../outside.mlc
+@@ -1,0 +1,1 @@
++LA 1,1
+!!!!!!!!!! files/new-object.diff
+diff --git a/files/NewObject.java b/files/NewObject.java
+--- a/files/NewObject.java
++++ b/files/NewObject.java
+@@ -1,2 +1,3 @@
+ class NewObject {
++    new Foo() {
+ }
+!!!!!!!!!! files/NewObject.java
+class NewObject {
+    new Foo() {
+}
 !!!!!!!!!! files/Widget.java
 class Widget {
     int add(int a, int b) {

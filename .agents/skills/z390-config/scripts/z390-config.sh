@@ -26,6 +26,10 @@ fail() {
   exit 8
 }
 
+# Report an unexpected failure and stop.
+# Input is none. Output is z390-config: unexpected failure and the line
+# number on stderr, and exit 8. It has no side effects.
+# It writes the line and exits.
 trap 'printf "%s\n" "z390-config: unexpected failure at line $LINENO" >&2; exit 8' ERR
 
 # Tab, line feed, and carriage return, used when skipping JSON whitespace.
@@ -163,7 +167,7 @@ read_set_line() {
     if [ "$n" -eq 10 ]; then
       break
     fi
-    byte_ok "$n" || unsupported ""
+    byte_ok "$n" || unsupported "stdin"
     acc+=("$n")
   done
   if [ "${#acc[@]}" -gt 0 ]; then
@@ -270,8 +274,10 @@ expect_ch() {
 # Input is none. It reads json from json_i, which must be at the opening
 # quote. Output is none. It sets tok and advances json_i past the closing
 # quote. Invalid JSON calls fail, and a byte or escape this store does not
-# accept calls unsupported. Both exit 8. It has no other side effects.
-# Locals are c, esc, hex, and code. oct and decoded hold one \u escape.
+# accept calls unsupported. Both exit 8. oct and decoded are assigned here
+# and remain after the routine ends.
+# Locals are c, esc, hex, and code. oct and decoded hold one \u escape
+# and remain after the routine ends.
 # It requires the opening quote, then copies characters and decodes escapes
 # until the closing quote.
 parse_string() {
@@ -451,8 +457,9 @@ parse_one_item() {
 # Input is none. It reads json from json_i, at the opening brace. Output is
 # none. It fills item_names, item_values, and item_defaults through
 # parse_one_item, and advances json_i past the object. Invalid JSON calls
-# fail, which exits 8. It has no other side effects.
-# local_name is the item name just read. An empty object stores nothing.
+# fail, which exits 8. local_name is the item name just read and remains
+# after the routine ends.
+# An empty object stores nothing.
 # It accepts an empty object, then reads each name and its item object.
 parse_items() {
   # An empty object is an empty store.
@@ -546,10 +553,11 @@ load_store() {
   if [ ! -e "$file_path" ]; then
     return 0
   fi
+  # Reject a path that exists and is not a file.
   if [ ! -f "$file_path" ]; then
     fail "not a file: $file_path"
   fi
-  # Reject a directory, a disallowed byte, or empty or invalid JSON, then parse the root.
+  # Reject a disallowed byte, or empty or invalid JSON, then parse the root.
   scan_od_bytes "$file_path" "$file_path"
   json=$(<"$file_path")
   json_n=${#json}
@@ -564,7 +572,8 @@ load_store() {
 # Input is none. It reads file_path and the item arrays. Output is none.
 # It replaces the store file. When the store exists and is not writable the
 # test of writable fails the script through set -e, after the temporary
-# file has been written. It has no other side effects.
+# file has been written. writable is assigned here and remains after the
+# routine ends.
 # Locals are tmp, i, n, esc_name, esc_value, comma, def_text, and body.
 # writable is 0 when the existing store cannot be replaced.
 # It builds the JSON text, writes a temporary file, and replaces the store

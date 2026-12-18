@@ -25,6 +25,11 @@ function Fail-Run {
     exit 8
 }
 
+# Report an unexpected failure and stop.
+# Input is none. Output is z390-config: unexpected failure and the line
+# number on stderr, and exit 8. It has no side effects.
+# lineNo is the line where the unexpected failure was raised.
+# It writes the line and exits.
 trap {
     # lineNo is the line where the unexpected failure was raised.
     $lineNo = $_.InvocationInfo.ScriptLineNumber
@@ -362,22 +367,22 @@ function Assert-JsonText {
         $script:values.Add($entryValue)
         $script:defaults.Add([bool]$entryDefault)
     }
-    # Read a root object or the items object.
-    # Input is Kind, root or items. $script:ji is at the opening brace.
-    # Output is none. For root it sets $script:sawItems and parses items.
-    # For items it appends each item through JParseItem. It advances
+    # Read the members of a root object or an items object.
+    # Input is Kind, root or items, and OnMember, the action for one key.
+    # $script:ji is at the opening brace. Output is none. It advances
     # $script:ji past the object. Invalid JSON calls Fail-Run, which exits 8.
-    # It has no other side effects.
+    # OnMember may set $script:sawItems or append an item. It has no other
+    # side effects.
     # Locals are seen, key, and c. An empty object stores nothing.
-    # It accepts an empty object, then reads each member. Root accepts only
-    # items. Items reads each item object.
-    function JParseObject([string]$Kind) {
+    # It accepts an empty object, then reads each member, rejects a duplicate
+    # key, and calls OnMember for that key.
+    function JParseObjectMembers([string]$Kind, [scriptblock]$OnMember) {
         # An empty object ends immediately. Root still has to contain items, which the caller checks.
         $script:ji++
         $seen = New-Object 'System.Collections.Generic.HashSet[string]'
         JSkip
         if ((JPeek) -eq '}') { $script:ji++; return }
-        # Read each member. Root accepts only items. Items reads one item object. A comma continues.
+        # Read each member. A duplicate key fails. A comma continues.
         while ($true) {
             JSkip
             if ((JPeek) -ne '"') { Fail-Run "invalid JSON in $script:jp" }
@@ -394,6 +399,26 @@ function Assert-JsonText {
             JSkip
             if ((JPeek) -ne ':') { Fail-Run "invalid JSON in $script:jp" }
             $script:ji++
+            & $OnMember $key
+            JSkip
+            $c = JPeek
+            if ($c -eq ',') { $script:ji++; continue }
+            if ($c -eq '}') { $script:ji++; break }
+            Fail-Run "invalid JSON in $script:jp"
+        }
+    }
+    # Read a root object or the items object.
+    # Input is Kind, root or items. $script:ji is at the opening brace.
+    # Output is none. For root it sets $script:sawItems and parses items.
+    # For items it appends each item through JParseItem. It advances
+    # $script:ji past the object. Invalid JSON calls Fail-Run, which exits 8.
+    # It has no other side effects.
+    # It reads the members through JParseObjectMembers. Root accepts only
+    # items. Items reads each item object.
+    function JParseObject([string]$Kind) {
+        JParseObjectMembers $Kind {
+            param([string]$key)
+            # key is one member name.
             if ($Kind -eq 'root') {
                 if ($key -cne 'items') {
                     Fail-Run "unsupported JSON in ${script:jp}: unexpected member $key"
@@ -405,11 +430,6 @@ function Assert-JsonText {
             } elseif ($Kind -eq 'items') {
                 JParseItem $key
             }
-            JSkip
-            $c = JPeek
-            if ($c -eq ',') { $script:ji++; continue }
-            if ($c -eq '}') { $script:ji++; break }
-            Fail-Run "invalid JSON in $script:jp"
         }
     }
     # Require a root object, parse it, and reject trailing text or a missing items member.
@@ -524,7 +544,7 @@ if ($op -eq 'set') {
     Trace-Run "set item=$item default=$defaultWord"
     # The stdin bytes, with a trailing CR removed before they become lineValue.
     $rawLine = Read-StdinLineBytes
-    Assert-RawBytes $rawLine ''
+    Assert-RawBytes $rawLine 'stdin'
     if ($rawLine.Length -gt 0 -and $rawLine[$rawLine.Length - 1] -eq 13) {
         if ($rawLine.Length -eq 1) {
             $rawLine = New-Object byte[] 0
