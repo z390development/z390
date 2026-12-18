@@ -207,3 +207,19 @@ class Copy {
         return a + b + 1;
     }
 }
+!!!!!!!!!! files/barecopy.diff
+diff --git a/files/BareCopy.java b/files/BareCopy.java
+--- a/files/BareCopy.java
++++ b/files/BareCopy.java
+@@ -2,0 +2,1 @@
++Copyright (C)
+!!!!!!!!!! files/BareCopy.java
+/*
+z390
+Copyright (C)
+*/
+class Copy {
+    int add(int a, int b) {
+        return a + b + 1;
+    }
+}

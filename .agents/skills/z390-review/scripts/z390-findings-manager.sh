@@ -102,6 +102,7 @@ if [ -z "$owner" ] || [ "$owner" = "$repo" ] || [ -z "$name" ] || [ "$name" != "
 fi
 
 # list, create, or edit, chosen from which switches were set.
+# mode is list, create, or edit, chosen from the switches.
 if [ -n "$body_file" ] && [ -n "$comment_id" ] && [ -z "$pr" ]; then
   mode=edit
 elif [ -n "$body_file" ] && [ -n "$pr" ] && [ -z "$comment_id" ]; then

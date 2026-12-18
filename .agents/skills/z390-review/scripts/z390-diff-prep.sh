@@ -254,7 +254,8 @@ trim() {
 # Locals are t, code, before, name, rest, i, len, ch, depth, close, after,
 # and first.
 # It rejects a line that is not a declaration, including a line whose first
-# word is new, takes the name before the parenthesis, and accepts that name
+# word is new and a line whose name is Copyright and whose parentheses
+# contain only C, takes the name before the parenthesis, and accepts that name
 # when the text after the matching parenthesis is empty, starts with a brace,
 # or is the word throws. A line that opens ( and does not close it still
 # yields the name.
@@ -310,6 +311,12 @@ java_name() {
     i=$((i + 1))
   done
   if [ "$close" -ge 0 ]; then
+    after=${rest:0:$close}
+    after=${after#"${after%%[![:space:]]*}"}
+    after=${after%"${after##*[![:space:]]}"}
+    if [ "$name" = Copyright ] && [ "$after" = C ]; then
+      return 1
+    fi
     after=${rest:$((close + 1))}
     after=${after#"${after%%[![:space:]]*}"}
     case "$after" in

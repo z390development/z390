@@ -107,6 +107,12 @@ stdout-contains: name: add
 stdout-contains: return a + b + 1
 stdout-lacks: name: Copyright
 
+name: copyright-bare
+script: z390-diff-prep
+diff-file: barecopy.diff
+exit: 0
+stdout-lacks: name: Copyright
+
 name: bash-function
 script: z390-diff-prep
 diff-file: greet.diff

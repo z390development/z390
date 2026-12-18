@@ -202,6 +202,7 @@ if ($repoParts.Count -ne 2 -or [string]::IsNullOrEmpty($repoParts[0]) -or [strin
 }
 
 # list, create, or edit, chosen from which switches were set.
+# mode is list, create, or edit, chosen from the switches.
 $mode = ''
 if ($bodyFile -and $commentId -and -not $pr) {
     $mode = 'edit'
@@ -230,6 +231,10 @@ Trace-Run $mode
 # gh's stdout for the chosen mode.
 $stdout = ''
 # Run gh for list, create, or edit, and stop when it returns no usable text.
+# Run gh for list, create, or edit.
+# Input is none. It reads mode, pr, repo, bodyFile, and commentId. Output is
+# none. It sets stdout. It runs gh. It has no other side effects.
+# It calls Invoke-Gh for the chosen mode and stops when gh returns no usable text.
 try {
     switch ($mode) {
         'list' {

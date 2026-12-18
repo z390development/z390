@@ -143,6 +143,7 @@ is_plain_text() {
 # path is one changed or untracked path. mode is its tracked mode, or
 # 100644 for an untracked regular file. record is the ls-files line for a
 # tracked path. line is one porcelain status record.
+# rc is git's status. detail is git's stderr on one line.
 # It reads git status --porcelain -uall, takes the path from each record,
 # uses the new name of a rename, skips a path that is not an existing file,
 # and records the mode.
@@ -229,6 +230,7 @@ if [ "$scope" = '*Changed' ]; then
 else
     # *All scans every tracked file.
     if ! run_git "$tmp/ls-files" "$tmp/ls-files.err" ls-files -s -z; then
+        # rc is git's exit status. detail is its stderr on one line.
         rc=$?
         detail=$(tr '\n' ' ' < "$tmp/ls-files.err" | sed 's/[[:space:]]*$//')
         echo "git ls-files -s -z failed ($rc): $detail" >&2
@@ -265,6 +267,7 @@ if [ -s "$tmp/paths" ]; then
         export GIT_TERMINAL_PROMPT=0
         git -c "core.attributesFile=" check-attr --stdin -z text eol
     ) <"$tmp/paths" >"$tmp/check-attr" 2>"$tmp/check-attr.err"
+    # rc is git's exit status. detail is its stderr on one line.
     rc=$?
     if [ "$rc" -ne 0 ]; then
         detail=$(tr '\n' ' ' < "$tmp/check-attr.err" | sed 's/[[:space:]]*$//')
@@ -418,6 +421,7 @@ while [ "$have_entry" -eq 1 ]; do
         }
     ' > "$tmp/scan"
     then
+        # rc is git's exit status. detail is its stderr on one line.
         detail=$(tr '\n' ' ' < "$tmp/od.err" | sed 's/[[:space:]]*$//')
         printf '%s\n' "$epath: ${detail:-cannot read file}" >> "$tmp/unreadable"
     else

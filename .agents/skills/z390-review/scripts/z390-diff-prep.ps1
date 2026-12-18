@@ -90,7 +90,8 @@ function Get-FileKind {
 # Locals are code, braceAt, parenAt, before, name, spaceAt, dotAt, word,
 # rest, depth, closeAt, i, ch, after, throwsWord, first, sp, and par.
 # It rejects a line that is not a declaration, including a line whose first
-# word is new, takes the name before the parenthesis, and accepts that name
+# word is new and a line whose name is Copyright and whose parentheses
+# contain only C, takes the name before the parenthesis, and accepts that name
 # when the text after the matching parenthesis is empty, starts with a brace,
 # or is the word throws. A line that opens ( and does not close it still
 # yields the name.
@@ -140,6 +141,8 @@ function Get-JavaName {
         }
     }
     if ($closeAt -ge 0) {
+        $after = $rest.Substring(0, $closeAt).Trim()
+        if ($name -ceq 'Copyright' -and $after -ceq 'C') { return $null }
         $after = $rest.Substring($closeAt + 1).TrimStart()
         $throwsWord = $false
         if ($after.Equals('throws')) { $throwsWord = $true }

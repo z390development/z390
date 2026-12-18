@@ -561,6 +561,10 @@ if ($op -eq 'set') {
 if ($op -eq 'set' -and -not (Test-Path -LiteralPath $filePath)) {
     # UTF-8 without a BOM, used to create an empty store.
     $utf8 = New-Object System.Text.UTF8Encoding $false
+    # Create an empty store when set finds no file.
+    # Input is none. It reads filePath. Output is none. It writes the empty store.
+    # It has no other side effects.
+    # It writes {"items":{}} and stops when the write fails.
     try {
         [System.IO.File]::WriteAllText($filePath, "{`"items`":{}}`n", $utf8)
     } catch {

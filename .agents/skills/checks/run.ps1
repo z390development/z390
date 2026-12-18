@@ -99,7 +99,7 @@ function New-GhCmd {
 @echo off
 rem Write the received arguments, then the prepared stdout, stderr, and exit code.
 rem Input is the gh arguments. Output is the text of out on stdout and the text of err on stderr.
-rem It writes args beside this script. It has no other side effects.
+rem It writes args beside this script and reads out, err, and code. It has no other side effects.
 rem It writes args, types out and err, and exits with the code in code.
 >"%~dp0args" echo(%*
 type "%~dp0out"
@@ -129,7 +129,7 @@ using System.IO;
 public class Z390GhStandin {
     // Record the arguments, write the prepared out and err text, and return the prepared exit code.
     // Input is args. Output is the prepared exit code. It writes args beside the executable
-    // and writes the prepared out and err text. It has no other side effects.
+    // and writes the prepared out and err text. It reads out, err, and code. It has no other side effects.
     // dir is the executable directory. outPath, errPath, and codePath are the prepared files.
     // It writes args, prints out and err when those files exist, and returns the prepared code.
     public static int Main(string[] args) {
@@ -310,7 +310,7 @@ function Read-Cases {
 
 # Return one fixtures.txt section, including its trailing line endings.
 # Input is Name. It reads checks/fixtures.txt. Output is the section text,
-# or null when the file or the section is absent. It has no side effects.
+# or null when the file or the section is absent. It reads fixtures.txt. It has no other side effects.
 # Locals are path, lines, want, capturing, found, buf, and line. A section
 # runs until the next marker.
 function Get-FixtureBody {
@@ -378,6 +378,11 @@ function Write-PathSections {
     }
 }
 
+# Run every case and remove the work directory.
+# Input is none. Output is the PASS and FAIL lines. It reads cases.txt and
+# fixtures.txt, writes files under work, and removes work. It has no other
+# side effects.
+# It reads the cases, writes path sections, runs each case, then removes work.
 try {
     # caseFile is cases.txt. cases is the list of field maps.
     $caseFile = Join-Path $checks 'cases.txt'

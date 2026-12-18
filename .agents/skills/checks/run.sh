@@ -46,7 +46,7 @@ seen=0
 # Print one fixtures.txt section, without its marker line.
 # Input is the section name in $1. It reads checks/fixtures.txt. Output is
 # the section text on stdout and status 0, or status 1 when the section is
-# absent. It has no side effects.
+# absent. It reads fixtures.txt. It has no other side effects.
 # Locals are want, line, and capturing. A section runs until the next marker.
 section_body() {
   local want=$1 line capturing=0
@@ -270,8 +270,8 @@ run_case() {
 #!/bin/sh
 # Write the prepared gh stdout and stderr, then exit with the prepared code.
 # Input is none. Output is the text of out on stdout and the text of err on
-# stderr. It reads out, err, and code beside this script. It has no side
-# effects.
+# stderr. It reads out, err, and code beside this script. It has no other
+# side effects.
 # dir is this script's directory. code is the prepared exit code.
 # It prints out and err, then exits with code, or with 1 when code is not numeric.
 dir=$(dirname "$0")
