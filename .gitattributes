@@ -10,7 +10,10 @@ z390test/gradlew   text eol=lf
 # bat scripts require CRLF
 **/*.[bB][aA][tT] text eol=crlf
 
-# EBCDIC files are not text
+# EBCDIC and binary files are not text
 **/*.[eE][bB][cC][dD][iI][cC].* -text
-# Binary files
 **/*.[bB][iI][nN][aA][rR][yY].* -text
+
+# Skill case catalogs and plain-text fixtures are LF so the bash runner does not keep a CR
+.agents/skills/**/checks/cases.txt    text eol=lf
+.agents/skills/**/checks/fixtures.txt text eol=lf

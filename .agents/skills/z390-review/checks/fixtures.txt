@@ -1,0 +1,225 @@
+!!!!!!!!!! note
+Key: F1
+!!!!!!!!!! files/method.diff
+diff --git a/files/Widget.java b/files/Widget.java
+--- a/files/Widget.java
++++ b/files/Widget.java
+@@ -3,1 +3,1 @@
+-        return a + b;
++        return a + b + 1;
+!!!!!!!!!! files/greet.diff
+diff --git a/files/tool.sh b/files/tool.sh
+--- a/files/tool.sh
++++ b/files/tool.sh
+@@ -2,1 +2,1 @@
+-    echo hello
++    echo hi
+!!!!!!!!!! files/greetps.diff
+diff --git a/files/tool.ps1 b/files/tool.ps1
+--- a/files/tool.ps1
++++ b/files/tool.ps1
+@@ -2,1 +2,1 @@
+-    Write-Output hello
++    Write-Output hi
+!!!!!!!!!! files/sample.diff
+diff --git a/files/sample.mlc b/files/sample.mlc
+--- a/files/sample.mlc
++++ b/files/sample.mlc
+@@ -1,2 +1,3 @@
+ START
++LA 1,1
+ END
+!!!!!!!!!! files/field.diff
+diff --git a/files/Field.java b/files/Field.java
+--- a/files/Field.java
++++ b/files/Field.java
+@@ -1,5 +1,6 @@
+ class Field {
++    int extra; /*added*/
+     void run() {
+         return;
+     }
+ }
+!!!!!!!!!! files/bare.diff
+diff --git a/files/bare.sh b/files/bare.sh
+--- /dev/null
++++ b/files/bare.sh
+@@ -0,0 +1,2 @@
++bare()
++echo hi
+!!!!!!!!!! files/bashdir.diff
+diff --git a/files/bash/bldtool b/files/bash/bldtool
+--- a/files/bash/bldtool
++++ b/files/bash/bldtool
+@@ -2,1 +2,1 @@
+-    echo stop
++    echo go
+!!!!!!!!!! files/extless.diff
+diff --git a/files/extless b/files/extless
+--- a/files/extless
++++ b/files/extless
+@@ -1,2 +1,3 @@
+ tool() {
++echo go
+ }
+!!!!!!!!!! files/dropped.diff
+diff --git a/files/note.md b/files/note.md
+--- a/files/note.md
++++ b/files/note.md
+@@ -0,0 +1,1 @@
++hello markdown
+diff --git a/files/cases.txt b/files/cases.txt
+--- a/files/cases.txt
++++ b/files/cases.txt
+@@ -0,0 +1,1 @@
++name: x
+diff --git a/files/fixtures.txt b/files/fixtures.txt
+--- a/files/fixtures.txt
++++ b/files/fixtures.txt
+@@ -0,0 +1,1 @@
++fixture
+diff --git a/files/skip.binary.dat b/files/skip.binary.dat
+--- a/files/skip.binary.dat
++++ b/files/skip.binary.dat
+@@ -0,0 +1,1 @@
++data
+!!!!!!!!!! files/badhunk.diff
+diff --git a/notes.txt b/notes.txt
+--- a/notes.txt
++++ b/notes.txt
+@@ -1,1 +1,1 @@
+ unchanged
+@@ -x +y @@
++SHOULD_NOT_APPEAR
+!!!!!!!!!! files/cut.diff
+diff --git a/files/Cut.java b/files/Cut.java
+--- a/files/Cut.java
++++ b/files/Cut.java
+@@ -2,3 +2,2 @@
+     void run() {
+-        return;
+     }
+!!!!!!!!!! files/Cut.java
+class Cut {
+    void run() {
+    }
+}
+!!!!!!!!!! files/empty.diff
+
+!!!!!!!!!! files/dotdot.diff
+diff --git a/../outside.sh b/../outside.sh
+--- a/../outside.sh
++++ b/../outside.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/abs.diff
+diff --git a/outside.sh b/outside.sh
+--- a/outside.sh
++++ /outside.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/hunk-absolute.diff
+diff --git a/outside.txt b/outside.txt
+--- a/outside.txt
++++ /outside.txt
+@@ -1,0 +1,1 @@
++hello
+!!!!!!!!!! files/hunk-dotdot.diff
+diff --git a/outside.mlc b/outside.mlc
+--- a/outside.mlc
++++ ../outside.mlc
+@@ -1,0 +1,1 @@
++LA 1,1
+!!!!!!!!!! files/new-object.diff
+diff --git a/files/NewObject.java b/files/NewObject.java
+--- a/files/NewObject.java
++++ b/files/NewObject.java
+@@ -1,2 +1,3 @@
+ class NewObject {
++    new Foo() {
+ }
+!!!!!!!!!! files/NewObject.java
+class NewObject {
+    new Foo() {
+}
+!!!!!!!!!! files/Widget.java
+class Widget {
+    int add(int a, int b) {
+        return a + b + 1;
+    }
+}
+!!!!!!!!!! files/Field.java
+class Field {
+    int extra;
+    void run() {
+        return;
+    }
+}
+!!!!!!!!!! files/tool.sh
+greet() {
+    echo hi
+}
+!!!!!!!!!! files/tool.ps1
+function Greet {
+    Write-Output hi
+}
+!!!!!!!!!! files/bare.sh
+bare()
+echo hi
+!!!!!!!!!! files/bash/bldtool
+tool() {
+    echo go
+}
+!!!!!!!!!! files/plus.diff
+diff --git a/files/plus.txt b/files/plus.txt
+--- a/files/plus.txt
++++ b/files/plus.txt
+@@ -1,0 +1,1 @@
++++ marker
+!!!!!!!!!! files/plus.txt
+++ marker
+!!!!!!!!!! files/bs-dir.diff
+diff --git a/out.sh b/out.sh
+--- a/out.sh
++++ \dir\file.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/bs-unc.diff
+diff --git a/out.sh b/out.sh
+--- a/out.sh
++++ \\server\share\file.sh
+@@ -1,0 +1,1 @@
++echo hi
+!!!!!!!!!! files/copy.diff
+diff --git a/files/Copy.java b/files/Copy.java
+--- a/files/Copy.java
++++ b/files/Copy.java
+@@ -7,1 +7,1 @@
+-        return a + b;
++        return a + b + 1;
+!!!!!!!!!! files/Copy.java
+/*
+z390
+Copyright (C) 2021 z390 Assembler LLC
+*/
+class Copy {
+    int add(int a, int b) {
+        return a + b + 1;
+    }
+}
+!!!!!!!!!! files/barecopy.diff
+diff --git a/files/BareCopy.java b/files/BareCopy.java
+--- a/files/BareCopy.java
++++ b/files/BareCopy.java
+@@ -2,0 +2,1 @@
++Copyright (C)
+!!!!!!!!!! files/BareCopy.java
+/*
+z390
+Copyright (C)
+*/
+class Copy {
+    int add(int a, int b) {
+        return a + b + 1;
+    }
+}

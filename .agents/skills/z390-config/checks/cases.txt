@@ -1,0 +1,241 @@
+name: absent
+args: get --item a
+exit: 0
+stdout: {"status":"absent"}
+file: absent
+
+name: dup-item
+args: get --item a
+exit: 8
+stderr-contains: duplicate item
+start: dup-item
+file: unchanged
+
+name: dup-field
+args: get --item a
+exit: 8
+stderr-contains: invalid JSON
+start: dup-field
+file: unchanged
+
+name: high-byte
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start-file: high-byte.start.binary.dat
+file: unchanged
+
+name: bom
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start-file: bom.start.binary.dat
+file: unchanged
+
+name: uesc
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+start: uesc
+file: unchanged
+
+name: quote
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"say \"hi\"","default":false}
+start: quote
+file: unchanged
+
+name: control
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+start-file: control.start.binary.dat
+file: unchanged
+
+name: set-high
+args: set --item a --default no
+exit: 8
+stderr-contains: unsupported input
+stdin-file: set-high.stdin.binary.dat
+file: absent
+
+name: literal-u
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"\\u00e9","default":false}
+start: literal-u
+file: unchanged
+
+name: set-crlf
+args: set --item a --default no
+exit: 0
+stdin-file: set-crlf.stdin.binary.dat
+file: hello
+file-contains: "default": false
+
+name: set-control
+args: set --item a --default no
+exit: 8
+stderr-contains: unsupported input
+stdin-file: set-control.stdin.binary.dat
+file: absent
+
+name: u0041
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"A","default":false}
+start: u0041
+file: unchanged
+
+name: backspace
+args: get --item a
+exit: 8
+stderr-contains: unsupported input
+stdout:
+start: backspace
+file: unchanged
+
+name: set-bom
+args: set --item a --default no
+exit: 8
+stderr-contains: unsupported input
+stdout:
+stdin-file: set-bom.stdin.binary.dat
+file: absent
+
+name: readonly
+args: set --item a --default no
+exit: 8
+stderr-contains: unexpected failure
+start: readonly-start
+stdin: readonly-stdin
+file: unchanged
+readonly: yes
+
+name: get-default
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"v","default":true}
+start: get-default
+file: unchanged
+
+name: get-empty
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"","default":false}
+start: get-empty
+file: unchanged
+
+name: set-default-yes
+args: set --item a --default yes
+exit: 0
+stdin: set-default-yes
+file-contains: "value": "v"
+file-contains: "default": true
+
+name: set-empty
+args: set --item a --default no
+exit: 0
+stdin: set-empty
+file-contains: "value": ""
+file-contains: "default": false
+
+name: set-replace
+args: set --item a --default no
+exit: 0
+start: set-replace-start
+stdin: set-replace
+file-contains: "value": "new"
+file-contains: "default": false
+file-lacks: "value": "old"
+
+name: item-case
+args: get --item a
+exit: 0
+stdout: {"status":"absent"}
+start: item-case
+file: unchanged
+
+name: no-value
+args: get --item a
+exit: 8
+stderr-contains: has no value
+start: no-value
+file: unchanged
+
+name: bad-default
+args: get --item a
+exit: 8
+stderr-contains: not a boolean
+start: bad-default
+file: unchanged
+
+name: no-op
+args: --item a
+exit: 8
+stderr-contains: get or set is required
+
+name: ps-case
+args: GET --ITEM a
+exit: 0
+stdout: {"status":"absent"}
+file: absent
+flavour: powershell
+
+name: bash-case
+args: GET --ITEM a
+exit: 8
+stderr-contains: unusable arguments: GET
+flavour: bash
+
+name: ps-tron
+args: tron get --item a
+exit: 0
+stdout: {"status":"absent"}
+stderr-contains: z390-config: trace
+file: absent
+flavour: powershell
+
+name: bash-tron
+args: tron get --item a
+exit: 8
+stderr-contains: unusable arguments: tron
+flavour: bash
+
+name: ps-troff
+args: tron troff get --item a
+exit: 0
+stdout: {"status":"absent"}
+stderr-lacks: z390-config: trace
+file: absent
+flavour: powershell
+
+name: bash-troff
+args: troff get --item a
+exit: 8
+stderr-contains: unusable arguments: troff
+flavour: bash
+
+# Kept. An empty start-file is treated as no start file.
+name: empty-start
+args: get --item a
+exit: 0
+stdout: {"status":"absent"}
+start-file:
+
+name: missing-default
+args: get --item a
+exit: 0
+stdout: {"status":"stored","value":"v","default":false}
+start: missing-default
+file: unchanged
+
+name: upper-items
+args: get --item a
+exit: 8
+stderr-contains: unexpected member
+start: upper-items
+file: unchanged

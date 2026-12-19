@@ -1,0 +1,40 @@
+!!!!!!!!!! dup-item
+{"items":{"a":{"value":"1","default":false},"a":{"value":"2","default":true}}}
+!!!!!!!!!! dup-field
+{"items":{"a":{"value":"1","value":"2","default":false}}}
+!!!!!!!!!! quote
+{"items":{"a":{"value":"say \"hi\"","default":false}}}
+!!!!!!!!!! literal-u
+{"items":{"a":{"value":"\\u00e9","default":false}}}
+!!!!!!!!!! u0041
+{"items":{"a":{"value":"\u0041","default":false}}}
+!!!!!!!!!! uesc
+{"items":{"a":{"value":"\u00e9","default":false}}}
+!!!!!!!!!! backspace
+{"items":{"a":{"value":"\b","default":false}}}
+!!!!!!!!!! readonly-start
+{"items":{}}
+!!!!!!!!!! readonly-stdin
+z
+!!!!!!!!!! get-default
+{"items":{"a":{"value":"v","default":true}}}
+!!!!!!!!!! get-empty
+{"items":{"a":{"value":"","default":false}}}
+!!!!!!!!!! set-default-yes
+v
+!!!!!!!!!! set-empty
+
+!!!!!!!!!! set-replace
+new
+!!!!!!!!!! set-replace-start
+{"items":{"a":{"value":"old","default":false}}}
+!!!!!!!!!! item-case
+{"items":{"A":{"value":"v","default":false}}}
+!!!!!!!!!! no-value
+{"items":{"a":{}}}
+!!!!!!!!!! bad-default
+{"items":{"a":{"value":"v","default":"no"}}}
+!!!!!!!!!! missing-default
+{"items":{"a":{"value":"v"}}}
+!!!!!!!!!! upper-items
+{"Items":{}}

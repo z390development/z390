@@ -1,0 +1,2 @@
+stderr: missing section
+stdout: PASS next

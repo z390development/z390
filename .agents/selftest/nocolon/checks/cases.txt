@@ -1,0 +1,3 @@
+name: bad
+notafield
+exit: 0

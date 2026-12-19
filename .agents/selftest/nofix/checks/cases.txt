@@ -1,0 +1,6 @@
+name: nofix
+start: anything
+exit: 0
+
+name: next
+exit: 0

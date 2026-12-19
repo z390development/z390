@@ -1,0 +1,390 @@
+name: repo
+script: z390-findings-manager
+args: --repo onlyone --pr 1
+exit: 8
+stderr-contains: --repo must be owner/repo
+
+name: gh-list
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: []
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: gh-fail
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stdout:
+stderr-contains: exit 3
+gh-exit: 3
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: create
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: https://example/issuecomment-9
+body: note
+gh-exit: 0
+gh-stdout: https://example/issuecomment-9
+gh-stderr: warn-from-gh
+
+name: edit
+script: z390-findings-manager
+args: --repo owner/repo --comment-id 9
+exit: 0
+stdout: https://example/issuecomment-9
+body: note
+gh-exit: 0
+gh-stdout: https://example/issuecomment-9
+gh-stderr: warn-from-gh
+
+name: create-empty
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment URL
+body: note
+gh-exit: 0
+gh-stdout:
+gh-stderr: warn-from-gh
+
+name: list-empty
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment list
+gh-exit: 0
+gh-stdout:
+gh-stderr: warn-from-gh
+
+name: no-repo
+script: z390-findings-manager
+args: --pr 1
+exit: 8
+stderr-contains: --repo is required
+
+name: bad-id
+script: z390-findings-manager
+args: --repo owner/repo --comment-id abc --body-file nowhere
+exit: 8
+stderr-contains: comment id
+
+name: no-body
+script: z390-findings-manager
+args: --repo owner/repo --pr 1 --body-file nowhere
+exit: 8
+stderr-contains: body file cannot be read
+
+name: bad-mode
+script: z390-findings-manager
+args: --repo owner/repo --pr 1 --comment-id 9
+exit: 8
+stderr-contains: add --body-file to create
+
+name: java-method
+script: z390-diff-prep
+diff-file: method.diff
+exit: 0
+stdout-contains: kind: method
+
+name: java-method-body
+script: z390-diff-prep
+diff-file: method.diff
+exit: 0
+stdout-contains: int add(int a, int b)
+stdout-contains: return a + b + 1
+
+name: copyright-header
+script: z390-diff-prep
+diff-file: copy.diff
+exit: 0
+stdout-contains: name: add
+stdout-contains: return a + b + 1
+stdout-lacks: name: Copyright
+
+name: copyright-bare
+script: z390-diff-prep
+diff-file: barecopy.diff
+exit: 0
+stdout-lacks: name: Copyright
+
+name: bash-function
+script: z390-diff-prep
+diff-file: greet.diff
+exit: 0
+stdout-contains: greet()
+stdout-contains: echo hi
+
+name: powershell-function
+script: z390-diff-prep
+diff-file: greetps.diff
+exit: 0
+stdout-contains: function Greet
+stdout-contains: Write-Output hi
+
+name: assembler-hunk
+script: z390-diff-prep
+diff-file: sample.diff
+exit: 0
+stdout-contains: kind: hunk
+stdout-contains: LA 1,1
+
+name: outside-hunk
+script: z390-diff-prep
+diff-file: field.diff
+exit: 0
+stdout-contains: kind: hunk
+stdout-contains: /*added*/
+
+name: no-brace
+script: z390-diff-prep
+diff-file: bare.diff
+exit: 0
+stdout-contains: kind: function
+stdout-contains: name: bare
+stdout-contains: echo hi
+
+name: bash-dir
+script: z390-diff-prep
+diff-file: bashdir.diff
+exit: 0
+stdout-contains: tool()
+stdout-contains: echo go
+
+name: extless-hunk
+script: z390-diff-prep
+diff-file: extless.diff
+exit: 0
+stdout-contains: kind: hunk
+stdout-contains: echo go
+
+name: dropped
+script: z390-diff-prep
+diff-file: dropped.diff
+exit: 0
+stdout:
+
+name: empty-diff
+script: z390-diff-prep
+diff-file: empty.diff
+exit: 0
+stdout:
+
+name: bad-args
+script: z390-diff-prep
+args: --nope
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments: --nope
+
+name: missing-diff
+script: z390-diff-prep
+args: --diff-file z390-diff-prep-no-such-file
+exit: 8
+stderr-contains: diff file cannot be read
+
+name: gh-quotes
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: say ' "
+gh-exit: 0
+gh-stdout: say ' "
+gh-stderr: warn-from-gh
+
+name: gh-stdout-only
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 0
+stdout: from-stdout-only
+gh-stdout: from-stdout-only
+
+name: path-dotdot
+script: z390-diff-prep
+diff-file: dotdot.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: path-absolute
+script: z390-diff-prep
+diff-file: abs.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: hunk-absolute
+script: z390-diff-prep
+diff-file: hunk-absolute.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: hunk-dotdot
+script: z390-diff-prep
+diff-file: hunk-dotdot.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: new-object
+script: z390-diff-prep
+diff-file: new-object.diff
+exit: 0
+stdout-lacks: name: Foo
+
+name: path-backslash
+script: z390-diff-prep
+diff-file: bs-dir.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: path-unc
+script: z390-diff-prep
+diff-file: bs-unc.diff
+exit: 8
+stderr-contains: path leaves the working directory
+
+name: plus-marker
+script: z390-diff-prep
+diff-file: plus.diff
+exit: 0
+stdout-contains: ++ marker
+
+name: ps-case
+script: z390-findings-manager
+args: --REPO owner/repo --PR 1
+exit: 0
+stdout: []
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: bash-case
+script: z390-findings-manager
+args: --REPO owner/repo --PR 1
+exit: 8
+stderr-contains: unusable arguments: --REPO
+flavour: bash
+
+name: ps-tron
+script: z390-findings-manager
+args: tron --repo owner/repo --pr 1
+exit: 0
+stdout: []
+stderr-contains: z390-findings-manager: trace
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: bash-tron
+script: z390-findings-manager
+args: tron --repo owner/repo --pr 1
+exit: 8
+stderr-contains: unusable arguments: tron
+flavour: bash
+
+name: prep-ps-case
+script: z390-diff-prep
+args: TRON
+diff-file: sample.diff
+exit: 0
+stderr-contains: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-case
+script: z390-diff-prep
+args: TRON
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments: TRON
+flavour: bash
+
+name: prep-ps-tron
+script: z390-diff-prep
+args: tron
+diff-file: sample.diff
+exit: 0
+stderr-contains: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-tron
+script: z390-diff-prep
+args: tron
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments: tron
+flavour: bash
+
+name: gh-spaces
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: no comment list
+gh-exit: 0
+gh-stdout:    
+gh-stderr: warn-from-gh
+
+name: bad-hunk
+script: z390-diff-prep
+diff-file: badhunk.diff
+exit: 0
+stdout:
+
+name: deletion
+script: z390-diff-prep
+diff-file: cut.diff
+exit: 0
+stdout-contains: kind: method
+stdout-contains: name: run
+stdout-contains: void run() {
+stdout-contains: }
+stdout-lacks: return;
+
+name: fm-ps-troff
+script: z390-findings-manager
+args: tron troff --repo owner/repo --pr 1
+exit: 0
+stdout: []
+stderr-lacks: z390-findings-manager: trace
+flavour: powershell
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh
+
+name: fm-bash-troff
+script: z390-findings-manager
+args: troff --repo owner/repo --pr 1
+exit: 8
+stderr-contains: unusable arguments: troff
+flavour: bash
+
+name: prep-ps-troff
+script: z390-diff-prep
+args: tron troff
+diff-file: sample.diff
+exit: 0
+stderr-lacks: z390-diff-prep: trace
+flavour: powershell
+
+name: prep-bash-troff
+script: z390-diff-prep
+args: troff
+diff-file: empty.diff
+exit: 8
+stderr-contains: unusable arguments: troff
+flavour: bash
+
+name: gh-cmd-only
+script: z390-findings-manager
+args: --repo owner/repo --pr 1
+exit: 8
+stderr-contains: gh failed to start: gh not found
+flavour: powershell
+gh-stub: cmd
+gh-exit: 0
+gh-stdout: []
+gh-stderr: warn-from-gh

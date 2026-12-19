@@ -1,0 +1,2 @@
+stderr: missing exit
+stdout: PASS next
