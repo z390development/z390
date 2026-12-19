@@ -27,7 +27,7 @@ A step that can be scripted is a script. The model does the work that cannot be 
 | `z390-findings-manager.sh`, `z390-findings-manager.ps1` | `skills/z390-review/scripts` |
 | `z390-diff-prep.sh`, `z390-diff-prep.ps1` | `skills/z390-review/scripts` |
 
-On Windows, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When PowerShell itself cannot be started, start the bash script. On any other system, start the bash script. When bash itself cannot be started, start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. When both can start, the one named for that system is the one that runs. Once the script has started, its result stands. A failure inside the script does not cause the other flavour to be tried.
+Inspect `version.txt` in the clone. When that line ends with CRLF, run the PowerShell version of the script. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Start the bash script with `bash`. When the chosen interpreter cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 
 Bash arguments are case-sensitive. PowerShell arguments are case-insensitive. `tron` and `troff` are PowerShell trace switches. Bash does not implement them.
 
@@ -43,4 +43,4 @@ One runner pair serves every such script: `skills/checks/run.sh` and `skills/che
 
 `runchecks.sh` and `runchecks.ps1` sit in `.agents`. Each runs every `skills/*/checks` directory that contains `cases.txt`, one after another, and stops when a directory fails. They are not yet called from the groovy, bat, or bash product suites. `runchecks.sh` and `runchecks.ps1` are the umbrella that runs every checks directory and have no cases of their own.
 
-When both bash and PowerShell can start, run both `runchecks.sh` and `runchecks.ps1`. When only one can start, run that one. When neither can start, the run has failed.
+Inspect `version.txt` as the start rule describes. When it ends with CRLF, run `runchecks.ps1`. When it ends with LF, run `runchecks.sh`. When the chosen runner cannot be started, or `version.txt` does not choose a flavour, the run has failed. Do not run the other runner.

@@ -66,7 +66,7 @@ After the path is known, resolve names inside that clone from that path. Do not 
 
 Suite layout and zCobol adaptations for the NIST suite are in `.agents/skills/nist/SKILL.md`.
 
-Run `build.sh` or `BUILD.BAT` from the root of the checkout in use. Pick the script that matches the shell.
+Run `BUILD.BAT` or `build.sh` from the root of the checkout in use. Choose the script from `version.txt` as the flavour rule describes.
 
 ## Code architecture
 
@@ -245,7 +245,9 @@ The distribution is meant to be usable without the repository: its contents must
 
 Most scripts in the z390 environment are available as both bash and bat/PowerShell. They serve end users and developers. Either group runs z390 on a machine that supports at least one of the two.
 
-A development tool, whether LLM-based or not, makes the same assumption. z390 provides scripts for both flavours. When neither flavour can run, the tool fails. The user decides how to resolve that situation.
+A development tool, whether LLM-based or not, makes the same assumption. z390 provides scripts for both flavours. When the chosen flavour cannot run, the tool fails. The user decides how to resolve that situation.
+
+Inspect `version.txt` in the clone. When that line ends with CRLF, run the PowerShell version of the script. When that line ends with LF, run the bash version. When the line ends with neither CRLF nor LF, or `version.txt` cannot be read, fail and do not choose a flavour. Start the PowerShell script with `powershell`, then `pwsh`, using `-NoProfile -File` and no execution-policy override. Start the bash script with `bash`. When the chosen interpreter cannot be started, fail. Do not try the other flavour. A failed script does not imply that the other flavour should be tried. Once the script has started, its result stands.
 
 For an LLM-based tool, a deterministic script is preferred when the step can be scripted. The model does only the work that cannot reasonably be scripted.
 
@@ -334,7 +336,7 @@ A binary file and an EBCDIC file stay as separate files. Seven fixtures in this 
 
 `cases.txt` and `fixtures.txt` stay text, with LF, because the bash runner reads them as lines.
 
-The runner starts the flavour it can start. When both bash and PowerShell can start, it runs both. When neither can start, it fails. It uses a temporary directory. A z390-config case uses `--file` and does not read or write `z390-config.json`. An expected exit of 8 is a pass when the case expects 8. The runner exits 0 only when every case matches.
+The runner starts the flavour that `version.txt` selects. When that flavour cannot start, it fails. It uses a temporary directory. A z390-config case uses `--file` and does not read or write `z390-config.json`. An expected exit of 8 is a pass when the case expects 8. The runner exits 0 only when every case matches.
 
 A case that needs a stand-in, such as `gh`, names that stand-in. The runner supplies a stub with a fixed stdout, stderr, and exit code. The stub belongs to the runner, not to the case file.
 
